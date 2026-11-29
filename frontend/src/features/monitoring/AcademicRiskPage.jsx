@@ -1,0 +1,625 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart,
+  ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
+} from 'recharts'
+import {
+  LEVEL_TONE, RISK_TONE, SEVERITY_LABEL, SEVERITY_TONE,
+  costLine, curveRows, lastSyncedLabel, riskTone, signed,
+  simulationView, skipLine, skippedHours,
+} from '../../monitoring.js'
+import { Icons } from '../../components/ui/Icons.jsx'
+import { EmptyState, Metric, PageLoader, Pill, Status, Tabs } from '../../components/ui/Primitives.jsx'
+import { SduOnboardCard } from '../auth/SduOnboardCard.jsx'
+
+function useOverview(api, token, version) {
+  const [state, setState] = useState({ loading: true, data: null, error: '' })
+  const load = useCallback(() => {
+    api('/api/monitoring/overview', token)
+      .then(data => setState({ loading: false, data, error: '' }))
+      .catch(e => setState({ loading: false, data: null, error: e.message || 'Could not load monitoring data.' }))
+  }, [api, token])
+  useEffect(() => { load() }, [load, version])
+  return [state, load]
+}
+
+/* ─── Safe-to-skip calculator ────────────────────────────────────── */
+function SafeToSkipSection({ data }) {
+  const items = data?.items || []
+  return (
+    <article className="card">
+      <header className="card-head">
+        <div>
+          <h2>Safe-to-skip calculator</h2>
+          <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>{data?.rule || 'Per-course absence allowance before FX'}</p>
+        </div>
+      </header>
+      {!items.length ? (
+        <EmptyState
+          icon={<Icons.Calendar size={20} />}
+          title="No class-hour data yet"
+          text="Sync with SDU to see how many classes you can miss before the 30% FX limit."
+        />
+      ) : (
+        <ul className="mon-skip-list">
+          {items.map(c => {
+            const tone = LEVEL_TONE[c.level] || 'neutral'
+            const showCode = c.code && c.code.trim().toLowerCase() !== (c.name || '').trim().toLowerCase()
+            return (
+              <li key={c.code || c.name} className="mon-skip-row">
+                <div className="mon-skip-head">
+                  <b>{c.name}</b>
+                  {showCode && <span className="muted">{c.code}</span>}
+                  <Pill tone={tone}>
+                    {c.fx
+                      ? 'Over limit (FX)'
+                      : c.remaining_skips === 0
+                        ? 'No skips left'
+                        : `${c.remaining_skips} skip${c.remaining_skips === 1 ? '' : 's'} left`}
+                  </Pill>
+                </div>
+                <div
+                  className="mon-bar"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={c.limit}
+                  aria-valuenow={Math.min(c.absent, c.limit)}
+                  aria-label={`${c.name}: ${c.absent} of ${c.limit} allowed absences used`}
+                >
+                  <div className={`mon-bar-fill fill-${tone === 'neutral' ? 'accent' : tone}`} style={{ width: `${Math.min(100, c.used_pct)}%` }} />
+                  {c.pending > 0 && (
+                    <div
+                      className="mon-bar-pending"
+                      style={{
+                        left: `${Math.min(100, c.used_pct)}%`,
+                        width: `${Math.min(100 - Math.min(100, c.used_pct), c.limit ? (c.pending / c.limit) * 100 : 0)}%`,
+                      }}
+                    />
+                  )}
+                </div>
+                <div className="mon-skip-foot">
+                  <span className="tabular">{skipLine(c)}</span>
+                  {c.pending > 0 && (
+                    <span className="mon-pending-note">{c.pending} “Not submitted” — not counted as absences yet</span>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </article>
+  )
+}
+
+/* ─── Skip Impact Simulator ──────────────────────────────────────── */
+function Slider({ id, label, value, onChange, max = 12 }) {
+  return (
+    <label className="mon-slider" htmlFor={id}>
+      <span>{label}<b>{value}</b></span>
+      <input id={id} type="range" min="0" max={max} step="1" value={value} onChange={e => onChange(Number(e.target.value))} />
+    </label>
+  )
+}
+
+const CURVE_HOURS = 30
+
+function SimulationSection({ api, token, courses }) {
+  const [lectures, setLectures] = useState(2)
+  const [practices, setPractices] = useState(1)
+  const [course, setCourse] = useState(courses[0]?.code || '')
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    api('/api/simulate', token, {
+      method: 'POST',
+      body: JSON.stringify({ lectures: 0, practices: 0, course_code: course || null, max_hours: CURVE_HOURS }),
+    })
+      .then(r => { if (alive) { setData(r); setError('') } })
+      .catch(e => { if (alive) setError(e.message) })
+    return () => { alive = false }
+  }, [api, token, course])
+
+  const hours = skippedHours(lectures, practices, data?.hours_per_class)
+  const view = useMemo(() => (data ? simulationView(data.curve, hours) : null), [data, hours])
+  const rows = useMemo(() => {
+    const all = curveRows(data?.curve)
+    const fxAt = all.findIndex(r => r.fx)
+    const last = Math.min(all.length - 1, Math.max(10, Math.ceil(hours) + 3, fxAt >= 0 ? fxAt + 3 : 0))
+    return all.slice(0, last + 1)
+  }, [data, hours])
+
+  const fxStart = rows.find(r => r.fx)?.hours
+  const lastHour = rows.at(-1)?.hours ?? 10
+  const here = view ? { risk: view.afterRisk, gpa: Math.round(view.afterGpa * 100) / 100 } : null
+
+  return (
+    <article className="card">
+      <header className="card-head">
+        <div>
+          <h2>Attendance impact simulator</h2>
+          <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>Estimate how skipping upcoming lectures or practices changes your risk and GPA</p>
+        </div>
+      </header>
+
+      <div className="mon-sim-controls">
+        <Slider id="sim-lectures" label="Lectures to skip" value={lectures} onChange={setLectures} />
+        <Slider id="sim-practices" label="Practices to skip" value={practices} onChange={setPractices} />
+        <label className="mon-select">
+          <span>Course</span>
+          <select className="select select-block" value={course} onChange={e => setCourse(e.target.value)}>
+            <option value="">All courses (spread evenly)</option>
+            {courses.map(c => (
+              <option key={c.code} value={c.code}>
+                {c.name}{c.code && c.code !== c.name ? ` · ${c.code}` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {error && <div className="alert-box alert-danger" style={{ marginTop: 14 }}>{error}</div>}
+      {data?.course_cost && <p className="mon-cost">{costLine(data.course_cost, !course)}</p>}
+
+      {view && (
+        <>
+          <div className="mon-sim-result" aria-live="polite">
+            <div>
+              <small className="muted">Estimated GPA</small>
+              <div className="mon-sim-num">
+                {(Math.floor(view.afterGpa * 10 + 0.5) / 10).toFixed(1)}
+                <span className={`mon-delta ${view.gpaChange <= -0.05 ? 'down' : ''}`}>{signed(view.gpaChange, 1)}</span>
+              </div>
+              <small className="muted">now {(Math.floor(view.beforeGpa * 10 + 0.5) / 10).toFixed(1)}</small>
+            </div>
+            <div>
+              <small className="muted">Estimated risk</small>
+              <div className={`mon-sim-num tone-${riskTone(view.afterRisk)}`}>
+                {view.afterRisk}%
+                <span className={`mon-delta ${view.riskChange > 0 ? 'down' : ''}`}>{signed(view.riskChange, 0, '%')}</span>
+              </div>
+              <small className="muted">now {view.beforeRisk}%</small>
+            </div>
+          </div>
+
+          <p className={`mon-sim-msg ${view.fxCourses.length ? 'bad' : ''}`}>{view.message}</p>
+
+          <div aria-label="Estimated GPA and risk by skipped hours" style={{ marginTop: 8 }}>
+            <ResponsiveContainer width="100%" height={240}>
+              <ComposedChart data={rows} margin={{ top: 10, right: 12, bottom: 4, left: -8 }}>
+                <defs>
+                  <linearGradient id="mon-risk-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--danger)" stopOpacity={0.25} />
+                    <stop offset="100%" stopColor="var(--danger)" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--border)" />
+                <XAxis
+                  dataKey="hours"
+                  type="number"
+                  domain={[0, lastHour]}
+                  allowDecimals={false}
+                  tickLine={false}
+                  tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
+                  label={{ value: 'Skipped class hours', position: 'insideBottom', offset: -2, fontSize: 11, fill: 'var(--text-muted)' }}
+                  height={36}
+                />
+                <YAxis yAxisId="gpa" domain={[0, 4]} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} width={34} />
+                <YAxis yAxisId="risk" orientation="right" domain={[0, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} width={40} unit="%" />
+                {fxStart != null && (
+                  <ReferenceArea
+                    yAxisId="gpa"
+                    x1={fxStart}
+                    x2={lastHour}
+                    fill="var(--danger)"
+                    fillOpacity={0.07}
+                    label={{ value: 'FX zone', position: 'insideTopRight', fontSize: 11, fill: 'var(--danger)' }}
+                  />
+                )}
+                <Tooltip
+                  isAnimationActive={false}
+                  labelFormatter={h => `${h} hour(s) missed`}
+                  formatter={(v, name) => (name === 'Risk' ? [`${v}%`, 'Risk'] : [Number(v).toFixed(2), 'Estimated GPA'])}
+                />
+                <ReferenceLine yAxisId="gpa" x={Math.min(hours, lastHour)} stroke="var(--text-muted)" strokeDasharray="4 4" />
+                <Area yAxisId="risk" type="monotone" dataKey="risk" name="Risk" stroke="var(--danger)" strokeWidth={2.5} fill="url(#mon-risk-fill)" dot={false} isAnimationActive={false} />
+                <Line yAxisId="gpa" type="monotone" dataKey="gpa" name="Estimated GPA" stroke="var(--accent)" strokeWidth={2.5} dot={false} isAnimationActive={false} />
+                {here && <ReferenceDot yAxisId="risk" x={Math.min(hours, lastHour)} y={here.risk} r={5} fill="var(--danger)" stroke="var(--surface)" strokeWidth={2} ifOverflow="visible" />}
+                {here && <ReferenceDot yAxisId="gpa" x={Math.min(hours, lastHour)} y={here.gpa} r={5} fill="var(--accent)" stroke="var(--surface)" strokeWidth={2} ifOverflow="visible" />}
+              </ComposedChart>
+            </ResponsiveContainer>
+            <div className="mon-legend">
+              <span><i style={{ background: 'var(--accent)' }} />Estimated GPA</span>
+              <span><i style={{ background: 'var(--danger)' }} />Risk %</span>
+            </div>
+          </div>
+        </>
+      )}
+
+      <p className="footnote">Simulations are statistical estimates from synced SDU records and do not guarantee final academic outcomes.</p>
+    </article>
+  )
+}
+
+/* ─── Curator & Email Alert Preferences ──────────────────────────── */
+function CuratorSection({ api, token }) {
+  const [email, setEmail] = useState('')
+  const [saved, setSaved] = useState('')
+  const [msg, setMsg] = useState('')
+
+  useEffect(() => {
+    api('/api/monitoring/curator', token)
+      .then(c => { setEmail(c.email || ''); setSaved(c.email || '') })
+      .catch(() => {})
+  }, [api, token])
+
+  const save = async e => {
+    e.preventDefault()
+    setMsg('')
+    try {
+      if (email.trim()) {
+        await api('/api/monitoring/curator', token, { method: 'PUT', body: JSON.stringify({ email: email.trim() }) })
+      } else {
+        await api('/api/monitoring/curator', token, { method: 'DELETE' })
+      }
+      setSaved(email.trim())
+      setMsg(email.trim() ? 'Curator email saved.' : 'Curator email removed.')
+    } catch (err) {
+      setMsg(err.message)
+    }
+  }
+
+  return (
+    <article className="card">
+      <header className="card-head">
+        <h2>Email alerts & curator</h2>
+        <span className="muted">Triggers when risk exceeds 50%</span>
+      </header>
+      <p className="text-sec" style={{ fontSize: 13.5, marginBottom: 14 }}>
+        When your estimated academic risk rises above 50%, StudyMate emails you and—if configured below—your faculty curator.
+      </p>
+      <form className="mon-curator" onSubmit={save}>
+        <label htmlFor="curator-email">Curator email (optional)</label>
+        <div>
+          <input
+            id="curator-email"
+            className="input"
+            type="email"
+            placeholder="curator@sdu.edu.kz"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+          />
+          <button type="submit" className="btn-primary" disabled={email.trim() === saved}>Save</button>
+        </div>
+        {msg && <small className="muted" role="status">{msg}</small>}
+      </form>
+    </article>
+  )
+}
+
+/* ─── Main Academic Risk Page ────────────────────────────────────── */
+export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syncing, version, initialSection = 'overview' }) {
+  const [{ loading, data, error }, reload] = useOverview(api, token, version)
+  const [section, setSection] = useState(initialSection)
+  const [emailState, setEmailState] = useState({ busy: false, message: '', ok: false })
+
+  useEffect(() => {
+    if (initialSection) setSection(initialSection)
+  }, [initialSection])
+
+  const sendEmail = async () => {
+    setEmailState({ busy: true, message: '', ok: false })
+    try {
+      const r = await api('/api/monitoring/notify', token, { method: 'POST' })
+      const delivered = r.sent ? `Alert sent to ${r.to.join(', ')}.` : ''
+      const failed = r.errors?.length ? `Delivery failed for ${r.errors.join(', ')}.` : ''
+      setEmailState({
+        busy: false,
+        ok: r.sent && !failed,
+        message: [delivered, failed].filter(Boolean).join(' ') || `Not sent: ${r.reason}`,
+      })
+    } catch (e) {
+      setEmailState({ busy: false, ok: false, message: e.message })
+    }
+  }
+
+  const sync = async () => {
+    await onSync()
+    reload()
+  }
+
+  if (!sduStatus?.connected && !data?.has_data) {
+    return <SduOnboardCard onConnect={onConnect} />
+  }
+  if (loading) return <PageLoader label="Analyzing your academic risk…" />
+  if (error) return <div className="page page-narrow"><div className="alert-box alert-danger">{error}</div></div>
+
+  const risk = data?.risk
+  const alerts = data?.alerts || []
+  const courses = (data?.safe_to_skip?.items || []).map(c => ({ code: c.code, name: c.name }))
+  const trend = (data?.history || []).map((h, i) => ({ i: i + 1, risk: Math.round(h.risk * 100) }))
+  const maxImpact = risk ? Math.max(1, ...(risk.reasons || []).map(r => Math.abs(r.impact))) : 1
+  const maxHelp = risk ? Math.max(1, ...(risk.helping || []).map(r => Math.abs(r.impact))) : 1
+
+  return (
+    <div className="page page-fade">
+      {/* Top 3 KPI summary: Risk level, Predicted GPA, Active warnings */}
+      {risk ? (
+        <section className="metric-grid" aria-label="Current risk status">
+          <Metric
+            label="Estimated academic risk"
+            value={`${risk.risk_percent}%`}
+            valueClassName={`tone-${riskTone(risk.risk_percent)}`}
+            foot={
+              <Pill tone={RISK_TONE[risk.level]}>
+                {risk.level[0].toUpperCase() + risk.level.slice(1)} risk{risk.fx ? ' · FX warning' : ''}
+              </Pill>
+            }
+          />
+          <Metric
+            label="Estimated GPA"
+            value={risk.predicted_gpa.toFixed(2)}
+            unit="/ 4.00"
+            foot={<span className="muted">Statistical estimate, not a guaranteed outcome</span>}
+          />
+          <Metric
+            label="Active risk alerts"
+            value={alerts.length}
+            foot={
+              <Status tone={alerts.length ? 'warning' : 'success'}>
+                {alerts.length ? 'Review recommended steps below' : 'No active warnings'}
+              </Status>
+            }
+          />
+        </section>
+      ) : (
+        <article className="card">
+          <EmptyState
+            icon={<Icons.Shield size={20} />}
+            title="Insufficient synced data for risk estimate"
+            text="Sync your SDU attendance and grades so StudyMate can compute explainable risk factors."
+            action={<button type="button" className="btn-primary btn-sm" onClick={sync} disabled={syncing}>{syncing ? 'Syncing…' : 'Sync with SDU'}</button>}
+          />
+        </article>
+      )}
+
+      {/* Progressive disclosure tabs */}
+      <div className="toolbar">
+        <Tabs
+          label="Academic risk sections"
+          value={section}
+          onChange={setSection}
+          options={[
+            { id: 'overview', label: 'Factors & Actions', badge: alerts.length || null },
+            { id: 'skips', label: 'Safe to Skip' },
+            { id: 'simulate', label: 'Impact Simulator' },
+            { id: 'history', label: 'History & Email Alerts' },
+          ]}
+        />
+        <div className="toolbar-end">
+          <span className="muted" style={{ fontSize: 12.5 }}>
+            {lastSyncedLabel(data?.last_synced || sduStatus?.updated_at)}
+            {sduStatus?.demo_mode ? ' · demo' : ''}
+          </span>
+          <button type="button" className="btn-ghost btn-sm" onClick={sync} disabled={syncing}>
+            <Icons.Refresh size={14} className={syncing ? 'spinning' : ''} />
+            {syncing ? 'Syncing…' : 'Refresh'}
+          </button>
+        </div>
+      </div>
+
+      {section === 'overview' && (
+        <section className="split" role="tabpanel">
+          <article className="card">
+            <header className="card-head">
+              <h2>Main contributing factors</h2>
+              {risk?.explainer && <span className="muted">Explainer: {risk.explainer.toUpperCase()}</span>}
+            </header>
+
+            {risk ? (
+              <>
+                {risk.summary && <p className="mon-summary" style={{ marginTop: 0 }}>{risk.summary}</p>}
+
+                {risk.reasons?.length > 0 && (
+                  <>
+                    <h3 className="mon-sub">Increasing risk (top {risk.reasons.length})</h3>
+                    <ul className="mon-reasons">
+                      {risk.reasons.map(r => (
+                        <li key={r.feature}>
+                          <span>{r.text}</span>
+                          <span className="mon-reason-bar"><i style={{ width: `${Math.max(8, (Math.abs(r.impact) / maxImpact) * 100)}%` }} /></span>
+                          <b>{r.impact > 0 ? `+${r.impact}` : r.impact} pts</b>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+
+                {risk.helping?.length > 0 && (
+                  <>
+                    <h3 className="mon-sub">Lowering risk</h3>
+                    <ul className="mon-reasons mon-helping">
+                      {risk.helping.map(r => (
+                        <li key={r.feature}>
+                          <span>{r.text}</span>
+                          <span className="mon-reason-bar"><i style={{ width: `${Math.max(8, (Math.abs(r.impact) / maxHelp) * 100)}%` }} /></span>
+                          <b>{r.impact} pts</b>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+
+                <p className="footnote">
+                  Factor weights indicate how many percentage points each signal adds to (red) or subtracts from (green) your estimated risk. Model outputs are advisory estimates, not guaranteed outcomes.
+                </p>
+              </>
+            ) : (
+              <p className="muted" style={{ fontSize: 13.5 }}>No risk explanation available until academic records are synced.</p>
+            )}
+          </article>
+
+          <article className="card">
+            <header className="card-head">
+              <h2>Recommended next steps</h2>
+              <button type="button" className="btn-ghost btn-sm" onClick={sendEmail} disabled={emailState.busy}>
+                <Icons.Mail size={14} /> {emailState.busy ? 'Sending…' : 'Email summary'}
+              </button>
+            </header>
+
+            {emailState.message && (
+              <div className={`alert-box ${emailState.ok ? 'alert-success' : 'alert-warning'}`} style={{ marginBottom: 12 }} role="status">
+                {emailState.message}
+              </div>
+            )}
+
+            {alerts.length ? (
+              <ul className="mon-alerts">
+                {alerts.map((a, i) => (
+                  <li key={`${a.type}-${a.course}-${i}`} className={`mon-alert mon-alert-${SEVERITY_TONE[a.severity] || 'neutral'}`}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <Pill tone={SEVERITY_TONE[a.severity] || 'neutral'}>{SEVERITY_LABEL[a.severity] || a.severity}</Pill>
+                      <b>{a.title}</b>
+                    </div>
+                    <p>{a.detail}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState
+                icon={<Icons.CheckCircle size={20} />}
+                title="No immediate alerts"
+                text="Your attendance and grades currently look stable."
+              />
+            )}
+          </article>
+        </section>
+      )}
+
+      {section === 'skips' && <div role="tabpanel"><SafeToSkipSection data={data?.safe_to_skip} /></div>}
+
+      {section === 'simulate' && (
+        <div role="tabpanel">
+        {data?.has_data && courses.length > 0 ? (
+          <SimulationSection api={api} token={token} courses={courses} />
+        ) : (
+          <article className="card">
+            <EmptyState
+              icon={<Icons.Sliders size={20} />}
+              title="No class-hour data to simulate"
+              text="Sync your SDU attendance hours to run skip-impact simulations."
+            />
+          </article>
+        )}
+        </div>
+      )}
+
+      {section === 'history' && (
+        <section className="split" role="tabpanel">
+          <article className="card">
+            <header className="card-head">
+              <h2>Risk history & model details</h2>
+              {risk?.model_version && <span className="muted tabular">Model {risk.model_version}</span>}
+            </header>
+
+            {trend.length >= 2 ? (
+              <div style={{ width: '100%', height: 180 }} aria-label="Risk over time">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={trend} margin={{ top: 8, right: 12, bottom: 0, left: -16 }}>
+                    <CartesianGrid vertical={false} stroke="var(--border)" />
+                    <XAxis dataKey="i" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
+                    <YAxis domain={[0, 100]} stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} unit="%" />
+                    <Tooltip formatter={v => [`${v}%`, 'Estimated risk']} labelFormatter={n => `Sync #${n}`} />
+                    <Line type="monotone" dataKey="risk" stroke="var(--accent)" strokeWidth={2.5} dot={{ r: 3 }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            ) : (
+              <p className="muted" style={{ fontSize: 13.5 }}>
+                Risk trend over time appears here automatically once multiple SDU sync snapshots are recorded.
+              </p>
+            )}
+
+            <dl className="kv" style={{ marginTop: 18 }}>
+              <div>
+                <dt>Model version</dt>
+                <dd className="tabular">{risk?.model_version || data?.model?.version || '—'}</dd>
+              </div>
+              <div>
+                <dt>Data source</dt>
+                <dd>{data?.data_source || 'SDU synced records'}</dd>
+              </div>
+              <div>
+                <dt>Limitations</dt>
+                <dd className="text-sec" style={{ fontWeight: 400 }}>
+                  Estimates rely solely on recorded attendance, grades, and deadlines; unrecorded assessments or excused absences may affect accuracy.
+                </dd>
+              </div>
+            </dl>
+          </article>
+
+          <CuratorSection api={api} token={token} />
+        </section>
+      )}
+    </div>
+  )
+}
+
+/* ─── Difficult Subject Forecast (used in Analytics & Insights) ──── */
+export function DifficultForecast({ api, token }) {
+  const [rows, setRows] = useState(null)
+  useEffect(() => {
+    api('/api/monitoring/forecast', token)
+      .then(d => setRows(d.items))
+      .catch(() => setRows([]))
+  }, [api, token])
+
+  if (!rows || !rows.length) return null
+  const data = rows.map(r => ({
+    name: r.course || r.code,
+    current: r.current_score,
+    forecast: r.predicted_score,
+    low: r.low,
+    high: r.high,
+  }))
+  const forecastable = data.filter(d => d.forecast != null).length
+
+  return (
+    <article className="card">
+      <header className="card-head">
+        <h2>Difficult subjects forecast</h2>
+        <span className="muted">Lowest current scores first</span>
+      </header>
+      <div aria-label="Current score and forecast final score for difficult subjects">
+        <ResponsiveContainer width="100%" height={Math.max(190, data.length * 48)}>
+          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 8 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
+            <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
+            <YAxis type="category" dataKey="name" width={180} tick={{ fontSize: 12, fill: 'var(--text-secondary)' }} interval={0} />
+            <ReferenceLine x={60} stroke="var(--danger)" strokeDasharray="4 4" label={{ value: 'Pass 60', fontSize: 10, fill: 'var(--danger)', position: 'top' }} />
+            <Tooltip
+              formatter={(v, name, item) => (
+                name === 'Forecast final' && item.payload.low != null
+                  ? [`${v}% (95% range ${item.payload.low}–${item.payload.high}%)`, name]
+                  : [`${v}%`, name]
+              )}
+            />
+            <Bar dataKey="current" name="Current score" fill="var(--text-muted)" radius={[0, 4, 4, 0]} barSize={12} isAnimationActive={false} />
+            <Bar dataKey="forecast" name="Forecast final" radius={[0, 4, 4, 0]} barSize={12} isAnimationActive={false}>
+              {data.map((d, i) => (
+                <Cell key={i} fill={d.forecast != null && d.forecast < 60 ? 'var(--danger)' : 'var(--accent)'} />
+              ))}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <p className="footnote">
+        {forecastable
+          ? 'Grey bars show current scores; colored bars show estimated final grades (hover for 95% range).'
+          : 'Grey bars show current scores. Final forecasts appear once 70% of a course is graded and its assessment breakdown is saved in the What-if Planner.'}
+      </p>
+    </article>
+  )
+}

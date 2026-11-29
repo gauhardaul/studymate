@@ -1,0 +1,286 @@
+import React, { useEffect, useState } from 'react'
+import { api } from '../../services/api.js'
+import { currentTermCourses } from '../../utils/academics.js'
+import { Icons } from '../../components/ui/Icons.jsx'
+import { EmptyState } from '../../components/ui/Primitives.jsx'
+
+const DEFAULT_WHATIF_ROWS = [
+  { name: 'Midterm', weight: 30, score: '' },
+  { name: 'Endterm', weight: 30, score: '' },
+  { name: 'Final exam', weight: 40, score: '' },
+]
+const MAX_WHATIF_ROWS = 12
+
+const WHATIF_SOURCE_HINTS = {
+  saved: 'Loaded from your last saved scenario for this course (synced with Goals).',
+  sdu: 'Loaded from your SDU course grades and weights.',
+  syllabus: 'Weights from the official course syllabus. Enter scores you already have; edit if your section differs.',
+  default: 'SDU shares only the final course grade, so these are typical starting weights. Edit them to match your syllabus.',
+}
+
+const firstUnscored = rows => {
+  const missing = rows.map((r, i) => (r.score === '' ? i : -1)).filter(i => i >= 0)
+  if (!missing.length || missing.length === rows.length) return rows.length - 1
+  return missing[0]
+}
+
+const isFullWeight = total => Math.abs(total - 100) < 0.5
+
+function WhatIfRows({ rows, solveIndex, onSolve, onChange, onRemove }) {
+  return (
+    <div className="whatif-grid" role="group" aria-label="Assessment components">
+      <span className="whatif-grid-head" title="Which component to solve for">Solve</span>
+      <span className="whatif-grid-head">Component</span>
+      <span className="whatif-grid-head">Weight %</span>
+      <span className="whatif-grid-head">Your score %</span>
+      <span />
+      {rows.map((r, i) => {
+        const solving = i === solveIndex
+        return (
+          <React.Fragment key={i}>
+            <input
+              type="radio"
+              name="whatif-solve"
+              checked={solving}
+              onChange={() => onSolve(i)}
+              aria-label={`Solve for ${r.name || 'this component'}`}
+            />
+            <input className="input" value={r.name} maxLength={100} onChange={e => onChange(i, 'name', e.target.value)} aria-label="Component name" />
+            <input className="input tabular" type="number" min={0} max={100} value={r.weight} onChange={e => onChange(i, 'weight', e.target.value)} aria-label="Weight percent" />
+            <input
+              className="input tabular"
+              type="number"
+              min={0}
+              max={100}
+              value={solving ? '' : r.score}
+              placeholder={solving ? '?' : '—'}
+              disabled={solving}
+              onChange={e => onChange(i, 'score', e.target.value)}
+              aria-label="Your score percent"
+            />
+            <button type="button" className="icon-btn icon-btn-sm" onClick={() => onRemove(i)} disabled={rows.length <= 2} aria-label={`Remove ${r.name}`}>
+              <Icons.Close size={14} />
+            </button>
+          </React.Fragment>
+        )
+      })}
+    </div>
+  )
+}
+
+export function WhatIfPage({ token, transcript = [], initialCourse = null }) {
+  const [fetchedCourses, setFetchedCourses] = useState([])
+  const [courseCode, setCourseCode] = useState(initialCourse?.code || '')
+  const [rows, setRows] = useState(DEFAULT_WHATIF_ROWS)
+  const [solveIndex, setSolveIndex] = useState(DEFAULT_WHATIF_ROWS.length - 1)
+  const [source, setSource] = useState('default')
+  const [sourceLabel, setSourceLabel] = useState(null)
+  const [target, setTarget] = useState(initialCourse?.target ?? 85)
+  const [result, setResult] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [loadingComp, setLoadingComp] = useState(false)
+  const [err, setErr] = useState('')
+
+  useEffect(() => {
+    if (initialCourse?.code) setCourseCode(initialCourse.code)
+    if (initialCourse?.target != null) setTarget(initialCourse.target)
+  }, [initialCourse])
+
+  const transcriptCourses = currentTermCourses(transcript)
+  const listed = transcriptCourses.length ? transcriptCourses : fetchedCourses
+  const courses = initialCourse && !listed.some(c => c.code === initialCourse.code)
+    ? [{ code: initialCourse.code, course: initialCourse.course, score: initialCourse.score ?? null }, ...listed]
+    : listed
+  const courseCodes = courses.map(c => c.code).join('|')
+
+  useEffect(() => {
+    if (transcriptCourses.length || !token) return
+    api('/api/student/grades?semester=spring-2026', token)
+      .then(d => setFetchedCourses((d?.items || []).map(c => ({ code: c.code, course: c.course, score: c.score }))))
+      .catch(e => setErr(e.message))
+  }, [transcriptCourses.length, token])
+
+  useEffect(() => {
+    const codes = courseCodes ? courseCodes.split('|') : []
+    if (!codes.includes(courseCode)) setCourseCode(codes[0] ?? '')
+  }, [courseCodes, courseCode])
+
+  useEffect(() => {
+    if (!courseCode || !token) return
+    let active = true
+    const applyTemplate = (list, nextSource, nextLabel) => {
+      if (!active) return
+      setRows(list)
+      setSolveIndex(firstUnscored(list))
+      setSource(nextSource)
+      setSourceLabel(nextLabel)
+    }
+    setLoadingComp(true); setResult(null); setErr('')
+    const courseName = courses.find(c => c.code === courseCode)?.course || ''
+    api(`/api/student/grades/whatif/template?course_code=${encodeURIComponent(courseCode)}&course=${encodeURIComponent(courseName)}`, token)
+      .then(d => {
+        const list = (d.components || []).map(c => ({
+          name: c.name,
+          weight: Math.round(c.weight * 1000) / 10,
+          score: c.score ?? '',
+        }))
+        if (list.length < 2) return applyTemplate(DEFAULT_WHATIF_ROWS, 'default', null)
+        applyTemplate(list, d.source, d.label)
+      })
+      .catch(() => applyTemplate(DEFAULT_WHATIF_ROWS, 'default', null))
+      .finally(() => { if (active) setLoadingComp(false) })
+    return () => { active = false }
+  }, [courseCode, token])
+
+  const weightTotal = rows.reduce((sum, r) => sum + (Number(r.weight) || 0), 0)
+  const rowsValid = rows.every((r, i) => {
+    const weight = Number(r.weight)
+    const score = Number(r.score)
+    const scoreOk = i === solveIndex || r.score === '' || (score >= 0 && score <= 100)
+    return r.name.trim() && weight > 0 && weight <= 100 && scoreOk
+  })
+  const targetOk = target !== '' && Number(target) >= 0 && Number(target) <= 100
+  const canCalculate = !loading && !loadingComp && rowsValid && targetOk && isFullWeight(weightTotal) && Boolean(courseCode)
+
+  const updateRow = (index, field, value) => {
+    setRows(prev => prev.map((r, i) => (i === index ? { ...r, [field]: value } : r)))
+    setResult(null)
+  }
+  const addRow = () => {
+    setRows(prev => [...prev, { name: `Component ${prev.length + 1}`, weight: 0, score: '' }])
+    setResult(null)
+  }
+  const removeRow = index => {
+    setRows(prev => prev.filter((_, i) => i !== index))
+    setSolveIndex(prev => (prev === index ? 0 : prev > index ? prev - 1 : prev))
+    setResult(null)
+  }
+
+  const calculate = async e => {
+    e?.preventDefault()
+    if (!canCalculate) return
+    setLoading(true); setErr(''); setResult(null)
+    try {
+      const r = await api('/api/student/grades/whatif', token, {
+        method: 'POST',
+        body: JSON.stringify({
+          course_code: courseCode,
+          target_score: Number(target),
+          component_name: rows[solveIndex].name.trim(),
+          components: rows.map((row, i) => ({
+            name: row.name.trim(),
+            weight: Number(row.weight) / 100,
+            score: i === solveIndex || row.score === '' ? null : Number(row.score),
+          })),
+        }),
+      })
+      setResult(r)
+    } catch (e2) {
+      setErr(e2.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="page page-narrow page-fade">
+      <form className="card form-stack" onSubmit={calculate}>
+        <header className="card-head" style={{ marginBottom: 4 }}>
+          <div>
+            <h2>Assessment score calculator</h2>
+            <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+              Select the assessment you want to solve for, enter known scores, and set your target final percentage.
+            </p>
+          </div>
+        </header>
+
+        {courses.length ? (
+          <label>
+            Course
+            <select className="select select-block" value={courseCode} onChange={e => setCourseCode(e.target.value)}>
+              {courses.map(c => (
+                <option key={c.code} value={c.code}>
+                  {c.code} — {c.course} {c.score != null ? `(${c.score}%)` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <EmptyState
+            icon={<Icons.Book size={20} />}
+            title="No courses for the current term yet"
+            text="Connect and sync your SDU account to load your active courses."
+          />
+        )}
+
+        {loadingComp && <div className="muted" style={{ fontSize: 13 }}>Loading assessment components…</div>}
+
+        {courses.length > 0 && !loadingComp && (
+          <>
+            <WhatIfRows
+              rows={rows}
+              solveIndex={solveIndex}
+              onSolve={i => { setSolveIndex(i); setResult(null) }}
+              onChange={updateRow}
+              onRemove={removeRow}
+            />
+            <div className="whatif-meta">
+              <button type="button" className="btn-ghost btn-sm" onClick={addRow} disabled={rows.length >= MAX_WHATIF_ROWS}>
+                + Add component
+              </button>
+              <span className={isFullWeight(weightTotal) && rowsValid ? 'tabular' : 'whatif-warn tabular'}>
+                {rowsValid
+                  ? `Weights total ${weightTotal}%${isFullWeight(weightTotal) ? '' : ' — must equal 100%'}`
+                  : 'Each weight must be 1–100%, scores 0–100%'}
+              </span>
+            </div>
+            {WHATIF_SOURCE_HINTS[source] && (
+              <p className="whatif-hint">
+                {sourceLabel && <b>{sourceLabel}. </b>}
+                {WHATIF_SOURCE_HINTS[source]}
+              </p>
+            )}
+
+            <label>
+              Target final score (0–100%)
+              <input
+                className="input tabular"
+                type="number"
+                min={0}
+                max={100}
+                value={target}
+                onChange={e => { setTarget(e.target.value); setResult(null) }}
+              />
+            </label>
+          </>
+        )}
+
+        {err && <div className="alert-box alert-danger">{err}</div>}
+
+        {result && (
+          <div className={`whatif-result ${result.feasible ? 'feasible' : 'infeasible'}`} role="status" aria-live="polite">
+            <span style={{ flexShrink: 0, marginTop: 2 }}>
+              {result.feasible
+                ? <Icons.CheckCircle size={20} color="var(--success)" />
+                : <Icons.AlertTriangle size={20} color="var(--danger)" />}
+            </span>
+            <div>
+              <b>{result.message}</b>
+              <p>
+                {result.feasible
+                  ? 'This target is achievable (≤ 100%). Your scenario has also been saved for this course.'
+                  : 'This required score exceeds 100% — consider adjusting your target or reviewing weights.'}
+              </p>
+            </div>
+          </div>
+        )}
+
+        <footer className="card-foot" style={{ justifyContent: 'flex-end' }}>
+          <button type="submit" className="btn-primary" disabled={!canCalculate}>
+            <Icons.Sliders size={15} /> {loading ? 'Calculating…' : 'Calculate required score'}
+          </button>
+        </footer>
+      </form>
+    </div>
+  )
+}
