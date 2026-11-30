@@ -1,5 +1,5 @@
 import React from 'react'
-import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
+import { CartesianGrid, ReferenceLine, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { EmptyState, KpiBand, KpiCell, ProgressBar } from '../../components/ui/Primitives.jsx'
 import { Icons } from '../../components/ui/Icons.jsx'
 
@@ -52,7 +52,7 @@ export function TeacherAnalyticsPage({ students, analytics }) {
         />
       </KpiBand>
 
-      <section className="split-wide">
+      <section className="split-wide" style={{ alignItems: 'stretch' }}>
         <article className="card">
           <header className="card-head">
             <div>
@@ -64,8 +64,8 @@ export function TeacherAnalyticsPage({ students, analytics }) {
 
           {points.length ? (
             <div style={{ width: '100%', height: 280 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <ScatterChart margin={{ top: 10, right: 16, left: -12, bottom: 16 }}>
+              <ResponsiveContainer width="100%" height={280}>
+                <ScatterChart margin={{ top: 18, right: 18, left: -12, bottom: 16 }}>
                   <CartesianGrid stroke="var(--border)" />
                   <XAxis
                     type="number"
@@ -90,8 +90,10 @@ export function TeacherAnalyticsPage({ students, analytics }) {
                     axisLine={false}
                     tickLine={false}
                   />
+                  <ReferenceLine x={70} stroke="var(--danger)" strokeDasharray="4 4" label={{ value: '70% FX', position: 'top', fill: 'var(--danger)', fontSize: 10.5 }} />
+                  <ReferenceLine y={60} stroke="var(--warning)" strokeDasharray="4 4" label={{ value: '60% pass', position: 'insideBottomRight', fill: 'var(--warning)', fontSize: 10.5 }} />
                   <Tooltip content={<ScatterTooltip />} cursor={{ strokeDasharray: '3 3' }} />
-                  <Scatter data={points} fill="var(--accent)" />
+                  <Scatter data={points} fill="var(--accent)" isAnimationActive={false} />
                 </ScatterChart>
               </ResponsiveContainer>
             </div>
@@ -106,7 +108,7 @@ export function TeacherAnalyticsPage({ students, analytics }) {
           {analytics?.note && <p className="footnote">{analytics.note}</p>}
         </article>
 
-        <aside className="rail-panel">
+        <aside className="rail-panel" style={{ alignSelf: 'stretch', display: 'flex', flexDirection: 'column' }}>
           <header className="section-head" style={{ marginBottom: 14 }}>
             <h2>Attendance distribution</h2>
             <span className="section-head-meta tabular">{attStudents.length} students</span>

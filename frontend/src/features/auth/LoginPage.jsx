@@ -167,32 +167,28 @@ export function LoginPage({ onLogin, theme, toggleTheme }) {
 
       <div className="login-right">
         <div className="login-card">
-          <div className="login-card-topbar">
-            <div className="login-mobile-brand"><Brand /></div>
-            <div style={{ marginLeft: 'auto' }}>
-              {toggleTheme && <ThemeToggle theme={theme} toggleTheme={toggleTheme} />}
+          <div className="login-header-row">
+            <div className="login-header-text">
+              <h2>
+                {portalStep
+                  ? 'Check your email'
+                  : showPortalConnect
+                    ? 'Connect with SDU Portal'
+                    : authMode === 'login'
+                      ? 'Welcome back'
+                      : 'Create your account'}
+              </h2>
+              <p>
+                {portalStep
+                  ? 'Enter the 6-digit code SDU just sent you.'
+                  : showPortalConnect
+                    ? 'Sign in with your my.sdu.edu.kz or pms.sdu.edu.kz account.'
+                    : authMode === 'login'
+                      ? 'Sign in to open your StudyMate workspace.'
+                      : 'Create a student or teacher account in under a minute.'}
+              </p>
             </div>
-          </div>
-
-          <div className="login-header-text">
-            <h2>
-              {portalStep
-                ? 'Check your email'
-                : showPortalConnect
-                  ? 'Connect with SDU Portal'
-                  : authMode === 'login'
-                    ? 'Welcome back'
-                    : 'Create your account'}
-            </h2>
-            <p>
-              {portalStep
-                ? 'Enter the 6-digit code SDU just sent you.'
-                : showPortalConnect
-                  ? 'Sign in with your my.sdu.edu.kz or pms.sdu.edu.kz account.'
-                  : authMode === 'login'
-                    ? 'Sign in to open your StudyMate workspace.'
-                    : 'Create a student or teacher account in under a minute.'}
-            </p>
+            {toggleTheme && <ThemeToggle theme={theme} toggleTheme={toggleTheme} />}
           </div>
 
           {portalStep ? (
@@ -312,36 +308,38 @@ export function LoginPage({ onLogin, theme, toggleTheme }) {
                 </form>
               ) : (
                 <form onSubmit={handleRegister} className="login-form">
-                  <div className="field-group">
-                    <label className="field-label" htmlFor="regName">Full name</label>
-                    <div className="input-container">
-                      <div className="input-icon-left"><Icons.User size={16} /></div>
-                      <input
-                        id="regName"
-                        className={`input-field ${fieldErr.regName ? 'input-invalid' : ''}`}
-                        value={regName}
-                        onChange={e => { setRegName(e.target.value); setFieldErr(f => ({ ...f, regName: '' })) }}
-                        placeholder="e.g. Aigerim Nurlan"
-                        autoComplete="name"
-                      />
+                  <div className="login-form-row">
+                    <div className="field-group">
+                      <label className="field-label" htmlFor="regName">Full name</label>
+                      <div className="input-container">
+                        <div className="input-icon-left"><Icons.User size={16} /></div>
+                        <input
+                          id="regName"
+                          className={`input-field ${fieldErr.regName ? 'input-invalid' : ''}`}
+                          value={regName}
+                          onChange={e => { setRegName(e.target.value); setFieldErr(f => ({ ...f, regName: '' })) }}
+                          placeholder="e.g. Aigerim Nurlan"
+                          autoComplete="name"
+                        />
+                      </div>
+                      {fieldErr.regName && <div className="field-error">{fieldErr.regName}</div>}
                     </div>
-                    {fieldErr.regName && <div className="field-error">{fieldErr.regName}</div>}
-                  </div>
 
-                  <div className="field-group">
-                    <label className="field-label" htmlFor="regId">Student or Teacher ID</label>
-                    <div className="input-container">
-                      <div className="input-icon-left"><Icons.Award size={16} /></div>
-                      <input
-                        id="regId"
-                        className={`input-field ${fieldErr.regId ? 'input-invalid' : ''}`}
-                        value={regId}
-                        onChange={e => { setRegId(e.target.value); setFieldErr(f => ({ ...f, regId: '' })) }}
-                        placeholder="e.g. 240103118"
-                        autoComplete="username"
-                      />
+                    <div className="field-group">
+                      <label className="field-label" htmlFor="regId">Student or Teacher ID</label>
+                      <div className="input-container">
+                        <div className="input-icon-left"><Icons.Award size={16} /></div>
+                        <input
+                          id="regId"
+                          className={`input-field ${fieldErr.regId ? 'input-invalid' : ''}`}
+                          value={regId}
+                          onChange={e => { setRegId(e.target.value); setFieldErr(f => ({ ...f, regId: '' })) }}
+                          placeholder="e.g. 240103118"
+                          autoComplete="username"
+                        />
+                      </div>
+                      {fieldErr.regId && <div className="field-error">{fieldErr.regId}</div>}
                     </div>
-                    {fieldErr.regId && <div className="field-error">{fieldErr.regId}</div>}
                   </div>
 
                   <div className="field-group">

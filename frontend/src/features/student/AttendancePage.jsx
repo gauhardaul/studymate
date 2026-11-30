@@ -20,7 +20,9 @@ export function AttendancePage({ sduData, sduLoading, sduStatus, onConnect, onOp
   const over = list.filter(a => absenceOf(a) >= ABSENCE_LIMIT).length
   const near = list.filter(a => absenceOf(a) >= ABSENCE_WARN && absenceOf(a) < ABSENCE_LIMIT).length
   const safeCount = list.length - over - near
-  const overallStanding = attendanceStanding(overall)
+  const overallStanding = !over && !near && overall >= 85
+    ? { tone: 'success', label: 'All courses within limit' }
+    : attendanceStanding(overall)
   const meterMax = 40
 
   return (
@@ -53,18 +55,28 @@ export function AttendancePage({ sduData, sduLoading, sduStatus, onConnect, onOp
           label="Within safe limit"
           value={safeCount}
           unit={list.length ? `/ ${list.length} courses` : undefined}
-          foot={<span className="muted">Below {ABSENCE_WARN}% absence · SDU limit {ABSENCE_LIMIT}%</span>}
+          foot={<span className="muted">Under {ABSENCE_WARN}% absent · {ABSENCE_LIMIT}% FX limit</span>}
         />
       </KpiBand>
 
       <section className="section-open">
         <header className="section-head">
           <h2>Attendance by course</h2>
-          <span className="section-head-meta">Absence % · vertical tick marks {ABSENCE_LIMIT}% FX limit · Select a course</span>
+          <span className="section-head-meta">Select any course for attendance margin & breakdown</span>
         </header>
 
         <div className="sheet">
           {list.length ? (
+            <>
+            <div className="att-scale-row" aria-hidden="true">
+              <span>Course</span>
+              <div className="att-scale-axis">
+                <span>0%</span>
+                <span className="att-scale-limit">{ABSENCE_LIMIT}% FX</span>
+                <span>{meterMax}%</span>
+              </div>
+              <span style={{ textAlign: 'right' }}>Absent</span>
+            </div>
             <ul className="att-list">
               {list.map((a, idx) => {
                 const abs = absenceOf(a)
@@ -77,6 +89,8 @@ export function AttendancePage({ sduData, sduLoading, sduStatus, onConnect, onOp
                 const cleanName = courseTitle(fullName, code)
                 const isOpen = expanded === idx
                 const margin = Math.round((ABSENCE_LIMIT - abs) * 10) / 10
+                const unmarked = Number(a.unmarked ?? a.not_submitted ?? a.pending ?? 0) || 0
+                const confirmedAbs = a.absent_hours ?? a.absent ?? null
 
                 return (
                   <li key={idx}>
@@ -91,6 +105,7 @@ export function AttendancePage({ sduData, sduLoading, sduStatus, onConnect, onOp
                         <span>
                           {code && cleanName !== code ? `${code} · ` : ''}
                           Term {a.term ?? '1'} · {a.year ?? '2026'}
+                          {unmarked > 0 ? ` · ${unmarked} unmarked` : ''}
                         </span>
                       </div>
                       <div className="meter" aria-hidden="true">
@@ -103,10 +118,14 @@ export function AttendancePage({ sduData, sduLoading, sduStatus, onConnect, onOp
                     {isOpen && (
                       <div className="att-detail-box">
                         <div>
-                          <strong className="tabular">{attPct}% attended</strong> ({abs}% absent) ·{' '}
+                          <strong className="tabular">{attPct}% attended</strong> ({abs}% confirmed absent
+                          {confirmedAbs != null ? ` · ${confirmedAbs}h` : ''}) ·{' '}
                           {margin > 0
                             ? `${margin}% margin remaining before the ${ABSENCE_LIMIT}% FX limit.`
                             : `At or above the ${ABSENCE_LIMIT}% SDU FX threshold.`}
+                          {unmarked > 0 && (
+                            <span className="tone-warning"> · {unmarked} unmarked record{unmarked === 1 ? '' : 's'} not counted as absences yet.</span>
+                          )}
                         </div>
                         {onOpenRisk && (
                           <button type="button" className="link-btn" onClick={onOpenRisk}>
@@ -119,6 +138,7 @@ export function AttendancePage({ sduData, sduLoading, sduStatus, onConnect, onOp
                 )
               })}
             </ul>
+            </>
           ) : sduData?.error ? (
             <EmptyState
               icon={<Icons.AlertTriangle size={22} />}

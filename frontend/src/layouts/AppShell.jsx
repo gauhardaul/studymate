@@ -30,10 +30,20 @@ export function AppShell({
   }, [collapsed])
 
   useEffect(() => {
+    setMoreOpen(false)
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [activeTab])
+
+  useEffect(() => {
     if (!moreOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const onKey = e => { if (e.key === 'Escape') setMoreOpen(false) }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      document.removeEventListener('keydown', onKey)
+    }
   }, [moreOpen])
 
   const allItems = navGroups.flatMap(g => g.items)

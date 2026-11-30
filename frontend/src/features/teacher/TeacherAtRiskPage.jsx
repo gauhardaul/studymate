@@ -95,7 +95,7 @@ export function TeacherAtRiskPage({ students, aiRows, aiMap, onSelectStudent }) 
 
                     {ai?.reasons?.length > 0 && (
                       <p className="muted" style={{ fontSize: 12.5 }}>
-                        Top AI signal: {ai.reasons[0].text}
+                        Top AI signal: {String(ai.reasons[0].text || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim()}
                       </p>
                     )}
                   </li>

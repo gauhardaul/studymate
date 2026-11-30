@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-  Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, LineChart,
+  Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Line, LineChart,
   ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
 import {
@@ -8,6 +8,7 @@ import {
   costLine, curveRows, lastSyncedLabel, riskTone, signed,
   simulationView, skipLine, skippedHours,
 } from '../../monitoring.js'
+import { fmtDay } from '../../utils/format.js'
 import { Icons } from '../../components/ui/Icons.jsx'
 import { EmptyState, PageLoader, Pill, Tabs } from '../../components/ui/Primitives.jsx'
 import { SduOnboardCard } from '../auth/SduOnboardCard.jsx'
@@ -30,6 +31,22 @@ function useOverview(api, token, version) {
   return [state, load]
 }
 
+function splitFactorText(text = '') {
+  const m = /^(.*?)\s*\(([^()]+)\)\s*\.?$/.exec(String(text || '').trim())
+  if (!m) return { main: text, note: '' }
+  return { main: m[1].trim(), note: m[2].trim() }
+}
+
+function formatDataSource(src) {
+  const map = {
+    sdu_journal: 'SDU Academic Journal',
+    sdu_live: 'SDU Live Portal',
+    demo_mock: 'SDU Demo Dataset',
+    demo: 'SDU Demo Dataset',
+  }
+  return map[String(src || '').toLowerCase()] || src || 'SDU synced records'
+}
+
 /* Deduplicate alerts that repeat the top verdict verbatim, then sort by priority */
 function organizeRiskAlerts(rawAlerts = []) {
   const actionable = rawAlerts.filter(a => {
@@ -48,6 +65,9 @@ function organizeRiskAlerts(rawAlerts = []) {
     if (a.severity === 'critical' || a.severity === 'high') groupedExtra.high.push(a)
     else if (a.severity === 'medium') groupedExtra.medium.push(a)
     else groupedExtra.info.push(a)
+  })
+  Object.keys(groupedExtra).forEach(k => {
+    groupedExtra[k].sort((a, b) => String(a.course || '').localeCompare(String(b.course || '')))
   })
   return { totalCount: source.length, topThree, extra, groupedExtra }
 }
@@ -369,10 +389,14 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
   const alerts = data?.alerts || []
   const { totalCount, topThree, extra, groupedExtra } = organizeRiskAlerts(alerts)
   const courses = (data?.safe_to_skip?.items || []).map(c => ({ code: c.code, name: c.name }))
-  const trend = (data?.history || []).map((h, i) => ({ i: i + 1, risk: Math.round(h.risk * 100) }))
+  const trend = (data?.history || []).map((h, i) => ({
+    label: (h.recorded_at || h.created_at) ? fmtDay(h.recorded_at || h.created_at) : `Sync ${i + 1}`,
+    risk: Math.round(h.risk * 100),
+  }))
   const maxImpact = risk ? Math.max(1, ...(risk.reasons || []).map(r => Math.abs(r.impact))) : 1
   const maxHelp = risk ? Math.max(1, ...(risk.helping || []).map(r => Math.abs(r.impact))) : 1
   const tone = risk ? riskTone(risk.risk_percent) : 'neutral'
+  const verdictCopy = splitFactorText(risk?.summary || '')
 
   return (
     <div className="page page-fade">
@@ -387,7 +411,10 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
           </div>
 
           <div className="risk-verdict-body">
-            <p>{risk.summary || 'Your academic risk score is computed from synced attendance, grades, and deadlines.'}</p>
+            <p>{verdictCopy.main || 'Your academic risk score is computed from synced attendance, grades, and deadlines.'}</p>
+            {verdictCopy.note && (
+              <span className="muted" style={{ fontSize: 12.5 }}>{verdictCopy.note}</span>
+            )}
             <div className="risk-verdict-stats">
               <span>Estimated GPA: <strong>{risk.predicted_gpa.toFixed(2)}</strong> / 4.00</span>
               <span>Priority notices: <strong>{totalCount}</strong></span>
@@ -530,13 +557,19 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
                   <h3>Increasing risk {risk.reasons?.length ? `(${risk.reasons.length})` : ''}</h3>
                   {risk.reasons?.length > 0 ? (
                     <ul className="mon-reasons">
-                      {risk.reasons.map(r => (
-                        <li key={r.feature}>
-                          <span>{r.text}</span>
-                          <span className="mon-reason-bar"><i style={{ width: `${Math.max(8, (Math.abs(r.impact) / maxImpact) * 100)}%` }} /></span>
-                          <b>{r.impact > 0 ? `+${r.impact}` : r.impact} pts</b>
-                        </li>
-                      ))}
+                      {risk.reasons.map(r => {
+                        const parts = splitFactorText(r.text)
+                        return (
+                          <li key={r.feature}>
+                            <span className="risk-factor-text">
+                              <span>{parts.main}</span>
+                              {parts.note && <small>{parts.note}</small>}
+                            </span>
+                            <span className="mon-reason-bar"><i style={{ width: `${Math.max(8, (Math.abs(r.impact) / maxImpact) * 100)}%` }} /></span>
+                            <b>{r.impact > 0 ? `+${r.impact}` : r.impact} pts</b>
+                          </li>
+                        )
+                      })}
                     </ul>
                   ) : (
                     <p className="muted" style={{ fontSize: 13 }}>No active risk-increasing factors.</p>
@@ -547,13 +580,19 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
                   <h3>Lowering risk {risk.helping?.length ? `(${risk.helping.length})` : ''}</h3>
                   {risk.helping?.length > 0 ? (
                     <ul className="mon-reasons mon-helping">
-                      {risk.helping.map(r => (
-                        <li key={r.feature}>
-                          <span>{r.text}</span>
-                          <span className="mon-reason-bar"><i style={{ width: `${Math.max(8, (Math.abs(r.impact) / maxHelp) * 100)}%` }} /></span>
-                          <b>{r.impact} pts</b>
-                        </li>
-                      ))}
+                      {risk.helping.map(r => {
+                        const parts = splitFactorText(r.text)
+                        return (
+                          <li key={r.feature}>
+                            <span className="risk-factor-text">
+                              <span>{parts.main}</span>
+                              {parts.note && <small>{parts.note}</small>}
+                            </span>
+                            <span className="mon-reason-bar"><i style={{ width: `${Math.max(8, (Math.abs(r.impact) / maxHelp) * 100)}%` }} /></span>
+                            <b>{r.impact} pts</b>
+                          </li>
+                        )
+                      })}
                     </ul>
                   ) : (
                     <p className="muted" style={{ fontSize: 13 }}>No protective factors identified yet.</p>
@@ -563,11 +602,11 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
 
               <details className="disclosure-quiet" style={{ marginTop: 12 }}>
                 <summary>
-                  <span>How this risk estimate is calculated{risk.explainer ? ` · ${risk.explainer.toUpperCase()}` : ''}</span>
+                  <span>How this risk estimate is calculated</span>
                   <Icons.ChevronDown size={14} className="disclosure-chevron" />
                 </summary>
                 <div className="disclosure-quiet-body">
-                  Factor weights indicate how many percentage points each signal adds to (red) or subtracts from (green) your estimated risk.
+                  Factor weights{risk.explainer ? ` (via ${risk.explainer} attribution)` : ''} show how many percentage points each signal adds to or subtracts from your estimated risk.
                   Estimates rely strictly on synced attendance, grades, and deadlines — unrecorded assessments or pending instructor markings may affect accuracy. Model outputs are advisory estimates, not guaranteed outcomes.
                 </div>
               </details>
@@ -595,7 +634,7 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
       )}
 
       {section === 'history' && (
-        <section className="split-even" role="tabpanel">
+        <section className="split-even" style={{ alignItems: 'stretch' }} role="tabpanel">
           <article className="card">
             <header className="card-head">
               <h2>Risk history & model details</h2>
@@ -605,11 +644,11 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
             {trend.length >= 2 ? (
               <div style={{ width: '100%', height: 180 }} aria-label="Risk over time">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={trend} margin={{ top: 8, right: 12, bottom: 0, left: -16 }}>
+                  <LineChart data={trend} margin={{ top: 8, right: 16, bottom: 0, left: -16 }}>
                     <CartesianGrid vertical={false} stroke="var(--border)" />
-                    <XAxis dataKey="i" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
+                    <XAxis dataKey="label" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
                     <YAxis domain={[0, 100]} stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} unit="%" />
-                    <Tooltip formatter={v => [`${v}%`, 'Estimated risk']} labelFormatter={n => `Sync #${n}`} />
+                    <Tooltip formatter={v => [`${v}%`, 'Estimated risk']} />
                     <Line type="monotone" dataKey="risk" stroke="var(--accent)" strokeWidth={2.5} dot={{ r: 3 }} isAnimationActive={false} />
                   </LineChart>
                 </ResponsiveContainer>
@@ -627,7 +666,7 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
               </div>
               <div>
                 <dt>Data source</dt>
-                <dd>{data?.data_source || 'SDU synced records'}</dd>
+                <dd>{formatDataSource(data?.data_source)}</dd>
               </div>
               <div>
                 <dt>Limitations</dt>
@@ -667,16 +706,24 @@ export function DifficultForecast({ api, token }) {
   return (
     <article className="card">
       <header className="card-head">
-        <h2>Difficult subjects forecast</h2>
-        <span className="muted">Lowest current scores first</span>
+        <div>
+          <h2>Difficult subjects forecast</h2>
+          <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+            Lowest current scores first · {forecastable} of {data.length} with syllabus breakdown forecast
+          </p>
+        </div>
+        <div className="mon-legend" style={{ marginTop: 0 }}>
+          <span><i style={{ background: 'var(--text-muted)' }} />Current</span>
+          {forecastable > 0 && <span><i style={{ background: 'var(--accent)' }} />Forecast final</span>}
+        </div>
       </header>
       <div aria-label="Current score and forecast final score for difficult subjects">
-        <ResponsiveContainer width="100%" height={Math.max(190, data.length * 48)}>
-          <BarChart data={data} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 8 }}>
+        <ResponsiveContainer width="100%" height={Math.max(204, data.length * (forecastable > 0 ? 48 : 38) + 14)}>
+          <BarChart data={data} layout="vertical" margin={{ top: 22, right: 44, bottom: 4, left: 8 }} barGap={4}>
             <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
-            <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
-            <YAxis type="category" dataKey="name" width={180} tick={{ fontSize: 12, fill: 'var(--text-secondary)' }} interval={0} />
-            <ReferenceLine x={60} stroke="var(--danger)" strokeDasharray="4 4" label={{ value: 'Pass 60', fontSize: 10, fill: 'var(--danger)', position: 'top' }} />
+            <XAxis type="number" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} axisLine={false} tickLine={false} />
+            <YAxis type="category" dataKey="name" width={180} tick={{ fontSize: 12, fill: 'var(--text-secondary)' }} interval={0} axisLine={false} tickLine={false} />
+            <ReferenceLine x={60} stroke="var(--danger)" strokeDasharray="4 4" label={{ value: 'Pass 60%', fontSize: 10.5, fill: 'var(--danger)', position: 'top' }} />
             <Tooltip
               formatter={(v, name, item) => (
                 name === 'Forecast final' && item.payload.low != null
@@ -684,18 +731,23 @@ export function DifficultForecast({ api, token }) {
                   : [`${v}%`, name]
               )}
             />
-            <Bar dataKey="current" name="Current score" fill="var(--text-muted)" radius={[0, 4, 4, 0]} barSize={12} isAnimationActive={false} />
-            <Bar dataKey="forecast" name="Forecast final" radius={[0, 4, 4, 0]} barSize={12} isAnimationActive={false}>
-              {data.map((d, i) => (
-                <Cell key={i} fill={d.forecast != null && d.forecast < 60 ? 'var(--danger)' : 'var(--accent)'} />
-              ))}
+            <Bar dataKey="current" name="Current score" fill="var(--text-muted)" radius={[0, 4, 4, 0]} barSize={13} isAnimationActive={false}>
+              <LabelList dataKey="current" position="right" formatter={v => `${v}%`} fill="var(--text-secondary)" fontSize={11.5} />
             </Bar>
+            {forecastable > 0 && (
+              <Bar dataKey="forecast" name="Forecast final" radius={[0, 4, 4, 0]} barSize={13} isAnimationActive={false}>
+                {data.map((d, i) => (
+                  <Cell key={i} fill={d.forecast != null && d.forecast < 60 ? 'var(--danger)' : 'var(--accent)'} />
+                ))}
+                <LabelList dataKey="forecast" position="right" formatter={v => (v != null ? `${v}%` : '')} fill="var(--accent-text)" fontSize={11.5} />
+              </Bar>
+            )}
           </BarChart>
         </ResponsiveContainer>
       </div>
       <p className="footnote">
         {forecastable
-          ? 'Grey bars show current scores; colored bars show estimated final grades (hover for 95% range).'
+          ? 'Courses without a blue forecast bar need their syllabus breakdown saved in the What-if Planner (and ≥ 70% graded).'
           : 'Grey bars show current scores. Final forecasts appear once 70% of a course is graded and its assessment breakdown is saved in the What-if Planner.'}
       </p>
     </article>

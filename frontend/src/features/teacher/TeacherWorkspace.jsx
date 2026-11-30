@@ -42,6 +42,9 @@ export function TeacherWorkspace({ token, user, logout, onUpdateUser, theme, tog
   }, [])
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && (!window.location.hash || !window.location.hash.startsWith('#/teacher'))) {
+      window.history.replaceState(null, '', '#/teacher/overview')
+    }
     const onHash = () => {
       const next = readTeacherHash()
       setTabState(next.tab)
@@ -85,7 +88,9 @@ export function TeacherWorkspace({ token, user, logout, onUpdateUser, theme, tog
 
   const aiMap = useMemo(() => Object.fromEntries(aiRows.map(r => [r.student_id, r])), [aiRows])
   const selectedStudent = students?.find(s => s.id === selectedStudentId) || null
-  const atRiskCount = students ? students.filter(s => s.risk_factors.length > 0).length : 0
+  const atRiskCount = students
+    ? students.filter(s => s.risk_factors.length > 0 || (aiMap[s.id]?.risk_percent ?? 0) >= 50).length
+    : 0
 
   const [title, subtitle] = getTeacherPageMeta(tab, selectedStudent?.name || selectedStudentId)
   const navActiveTab = tab === 'student-detail' ? 'students' : tab
@@ -129,7 +134,7 @@ export function TeacherWorkspace({ token, user, logout, onUpdateUser, theme, tog
       title={title}
       subtitle={subtitle}
       crumbLabel={tab === 'overview' ? 'Class Overview' : title}
-      hidePageHeader={tab === 'overview'}
+      hidePageHeader={tab === 'overview' || tab === 'student-detail'}
       toast={toast}
       sidebarFooter={sidebarFooter}
       topbarActions={

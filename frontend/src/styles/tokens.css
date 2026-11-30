@@ -14,19 +14,19 @@
   --sdu-gold-soft:    rgba(201, 146, 62, 0.14);
 
   /* Architectural Limestone & Paper Surfaces */
-  --bg:               #F6F6F3;
+  --bg:               #F6F7F5;
   --surface:          #FFFFFF;
-  --surface-panel:    #FAFAF8;
-  --surface-2:        #EFEFE9;
-  --surface-3:        #E4E5DF;
-  --sidebar-bg:       #FCFCFA;
-  --border:           #E3E5DF;
-  --border-strong:    #C9CEC6;
+  --surface-panel:    #F9FAF8;
+  --surface-2:        #EEF0EE;
+  --surface-3:        #E2E6E2;
+  --sidebar-bg:       #FCFDFC;
+  --border:           #E2E5E2;
+  --border-strong:    #C5CCD5;
 
   /* Ink Typography (WCAG AA+ on --bg and --surface) */
   --text-primary:     #121B2B;
-  --text-secondary:   #425066;
-  --text-muted:       #66748A;
+  --text-secondary:   #404E64;
+  --text-muted:       #5F6E85;
 
   /* SDU University Cobalt Accent */
   --accent:           #1B4D8E;

@@ -35,12 +35,12 @@ function attendanceFoot(a, period) {
 
 function SummaryList({ title, empty, children, count }) {
   return (
-    <section className="section-open">
+    <section className="report-section-card">
       <header className="section-head" style={{ marginBottom: 8 }}>
         <h2>{title}</h2>
         {count != null && <span className="count-pill">{count}</span>}
       </header>
-      {count ? <ul className="summary-list">{children}</ul> : <p className="muted" style={{ fontSize: 13, padding: '8px 0' }}>{empty}</p>}
+      {count ? <ul className="summary-list">{children}</ul> : <p className="muted" style={{ fontSize: 13, padding: '6px 0' }}>{empty}</p>}
     </section>
   )
 }
@@ -96,11 +96,9 @@ export function ReportsPage({ token, userName }) {
         <button type="button" className="btn-ghost btn-sm" onClick={emailMe} disabled={mail.busy || !data}>
           <Icons.Mail size={14} /> {mail.busy ? 'Sending…' : 'Email report'}
         </button>
-        {period === 'month' && (
-          <button type="button" className="btn-primary btn-sm" onClick={() => window.print()} disabled={!data}>
-            <Icons.Download size={14} /> Download PDF
-          </button>
-        )}
+        <button type="button" className="btn-primary btn-sm" onClick={() => window.print()} disabled={!data}>
+          <Icons.Download size={14} /> Print / PDF
+        </button>
       </div>
     </div>
   )
@@ -118,7 +116,7 @@ export function ReportsPage({ token, userName }) {
       {toolbar}
 
       <header className="print-only print-head">
-        <h1>StudyMate monthly academic report</h1>
+        <h1>StudyMate {period === 'month' ? 'monthly' : 'weekly'} academic report</h1>
         <p>{userName} · {fmtDay(data.from)} – {fmtDay(data.to)} {new Date(data.to).getFullYear()}</p>
       </header>
 

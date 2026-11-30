@@ -13,11 +13,12 @@ export function TeacherStudentsPage({ students, aiMap, pmsConnected, syncingPms,
     [students]
   )
 
-  const atRiskCount = students.filter(s => s.risk_factors.length > 0).length
+  const isFlagged = s => s.risk_factors.length > 0 || (aiMap[s.id]?.risk_percent ?? 0) >= 50
+  const atRiskCount = students.filter(isFlagged).length
 
   const filtered = students.filter(s => {
-    if (filter === 'risk' && s.risk_factors.length === 0) return false
-    if (filter === 'good' && s.risk_factors.length > 0) return false
+    if (filter === 'risk' && !isFlagged(s)) return false
+    if (filter === 'good' && isFlagged(s)) return false
     if (cohort !== 'all' && s.cohort !== cohort) return false
     if (search.trim()) {
       const q = search.toLowerCase()
@@ -29,6 +30,20 @@ export function TeacherStudentsPage({ students, aiMap, pmsConnected, syncingPms,
     }
     return true
   })
+
+  const renderRiskStatus = (s, ai) => {
+    if (s.risk_factors.length) {
+      return (
+        <Status tone="danger">
+          {s.risk_factors[0].detail}
+          {s.risk_factors.length > 1 ? ` +${s.risk_factors.length - 1}` : ''}
+        </Status>
+      )
+    }
+    if (ai && ai.risk_percent >= 50) return <Status tone="danger">High AI risk</Status>
+    if (ai && ai.risk_percent >= 25) return <Status tone="warning">Watch</Status>
+    return <Status tone="success">On track</Status>
+  }
 
   const exportCSV = () => {
     if (!students.length) return
@@ -150,15 +165,8 @@ export function TeacherStudentsPage({ students, aiMap, pmsConnected, syncingPms,
                           </td>
                           <td>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                              {s.risk_factors.length ? (
-                                <Status tone="danger">
-                                  {s.risk_factors[0].detail}
-                                  {s.risk_factors.length > 1 ? ` +${s.risk_factors.length - 1}` : ''}
-                                </Status>
-                              ) : (
-                                <Status tone="success">No risk signals</Status>
-                              )}
-                              {ai && <Pill tone={ai.risk_percent >= 50 ? 'danger' : ai.risk_percent >= 25 ? 'warning' : 'success'}>{ai.risk_percent}% AI</Pill>}
+                              {renderRiskStatus(s, ai)}
+                              {ai && <Pill tone={ai.risk_percent >= 50 ? 'danger' : ai.risk_percent >= 25 ? 'warning' : 'neutral'}>{ai.risk_percent}% AI</Pill>}
                             </div>
                           </td>
                           <td className="col-num">
@@ -201,17 +209,8 @@ export function TeacherStudentsPage({ students, aiMap, pmsConnected, syncingPms,
                           </span>
                         </div>
                         <div className="teacher-mobile-meta">
-                          <span>
-                            {s.risk_factors.length ? (
-                              <Status tone="danger">
-                                {s.risk_factors[0].detail}
-                                {s.risk_factors.length > 1 ? ` +${s.risk_factors.length - 1}` : ''}
-                              </Status>
-                            ) : (
-                              <Status tone="success">No risk signals</Status>
-                            )}
-                          </span>
-                          {ai && <Pill tone={ai.risk_percent >= 50 ? 'danger' : ai.risk_percent >= 25 ? 'warning' : 'success'}>{ai.risk_percent}% AI</Pill>}
+                          <span>{renderRiskStatus(s, ai)}</span>
+                          {ai && <Pill tone={ai.risk_percent >= 50 ? 'danger' : ai.risk_percent >= 25 ? 'warning' : 'neutral'}>{ai.risk_percent}% AI</Pill>}
                           <span className="link-btn">View profile <Icons.ChevronRight size={13} /></span>
                         </div>
                       </button>

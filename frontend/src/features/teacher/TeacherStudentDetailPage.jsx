@@ -72,47 +72,57 @@ export function TeacherStudentDetailPage({ studentId, token, aiRow, initialTab =
   const courses = data?.courses || []
   const tutoring = data?.tutoring_requests || []
   const attTone = data?.attendance == null ? 'neutral' : data.attendance < 75 ? 'danger' : 'success'
+  const aiHigh = (aiRow?.risk_percent ?? 0) >= 50
+  const aiWatch = !aiHigh && (aiRow?.risk_percent ?? 0) >= 25
+  const totalRiskCount = riskFactors.length + (aiHigh ? 1 : 0)
+  const cleanAiReason = text => String(text || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim()
 
   return (
     <div className="page page-fade">
-      {/* Breadcrumb + Student Header */}
+      {/* Breadcrumb + Contextual Action */}
       <div className="toolbar">
         <div className="breadcrumb">
           <button type="button" className="link-btn" onClick={onBack}>
-            <Icons.ArrowLeft size={14} /> Students
+            <Icons.ArrowLeft size={14} /> Back to students
           </button>
-          <span>/</span>
-          <span>{student.name || studentId}</span>
         </div>
-        <button
-          type="button"
-          className="btn-primary btn-sm"
-          onClick={() => setTab('interventions')}
-        >
-          <Icons.Send size={14} /> Log intervention
-        </button>
+        {tab !== 'interventions' && (
+          <button
+            type="button"
+            className="btn-primary btn-sm"
+            onClick={() => setTab('interventions')}
+          >
+            <Icons.Send size={14} /> Log intervention
+          </button>
+        )}
       </div>
 
-      {/* Unified Student Identity & Key Metrics Sheet (replaces 4 stacked boxes) */}
+      {/* Unified Student Identity & Key Metrics Sheet (single non-duplicated header) */}
       <section className="student-identity-sheet" aria-label="Student profile summary">
         <div className="student-identity-top">
           <div className="student-cell">
             <div className="avatar avatar-lg">{initials(student.name)}</div>
             <div>
-              <h2 style={{ fontSize: 19 }}>{student.name || 'Student'}</h2>
-              <p className="muted" style={{ fontSize: 13 }}>
+              <h1 style={{ fontSize: 22, lineHeight: 1.2 }}>{student.name || 'Student'}</h1>
+              <p className="muted" style={{ fontSize: 13, marginTop: 2 }}>
                 {studentId}{student.cohort ? ` · ${student.cohort}` : ''}
               </p>
             </div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             {aiRow && (
-              <Pill tone={aiRow.risk_percent >= 50 ? 'danger' : aiRow.risk_percent >= 25 ? 'warning' : 'success'}>
+              <Pill tone={aiHigh ? 'danger' : aiWatch ? 'warning' : 'neutral'}>
                 {aiRow.risk_percent}% AI risk · Est. GPA {aiRow.predicted_gpa.toFixed(2)}
               </Pill>
             )}
-            <Status tone={riskFactors.length ? 'danger' : 'success'}>
-              {riskFactors.length ? `${riskFactors.length} active risk signal${riskFactors.length > 1 ? 's' : ''}` : 'No risk signals'}
+            <Status tone={totalRiskCount > 0 ? 'danger' : aiWatch ? 'warning' : 'success'}>
+              {riskFactors.length > 0
+                ? `${riskFactors.length} rule signal${riskFactors.length > 1 ? 's' : ''}`
+                : aiHigh
+                  ? 'High AI risk'
+                  : aiWatch
+                    ? 'Watch'
+                    : 'On track'}
             </Status>
           </div>
         </div>
@@ -123,8 +133,8 @@ export function TeacherStudentDetailPage({ studentId, token, aiRow, initialTab =
             <b className={attTone !== 'neutral' ? `tone-${attTone}` : ''}>{data.attendance != null ? `${data.attendance}%` : '—'}</b>
           </div>
           <div>
-            <span>Risk signals</span>
-            <b className={riskFactors.length ? 'tone-danger' : 'tone-success'}>{riskFactors.length}</b>
+            <span>Active risk signals</span>
+            <b className={totalRiskCount > 0 ? 'tone-danger' : 'tone-success'}>{totalRiskCount}</b>
           </div>
           <div>
             <span>Interventions & tutoring</span>
@@ -133,15 +143,17 @@ export function TeacherStudentDetailPage({ studentId, token, aiRow, initialTab =
         </div>
       </section>
 
-      <Tabs
-        label="Student profile tabs"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { id: 'overview', label: 'Overview & Courses' },
-          { id: 'interventions', label: 'Interventions & Notes', badge: interventions.length || null },
-        ]}
-      />
+      <div className="tabs-row">
+        <Tabs
+          label="Student profile tabs"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { id: 'overview', label: 'Overview & Courses' },
+            { id: 'interventions', label: 'Interventions & Notes', badge: interventions.length || null },
+          ]}
+        />
+      </div>
 
       {tab === 'overview' ? (
         <section className="split-wide" role="tabpanel">
@@ -181,29 +193,43 @@ export function TeacherStudentDetailPage({ studentId, token, aiRow, initialTab =
           </div>
 
           <aside className="overview-rail">
-            <div className="rail-panel">
-              <header className="section-head" style={{ marginBottom: 12 }}><h2>Active risk factors</h2></header>
-              {riskFactors.length ? (
-                <ul className="risk-list">
-                  {riskFactors.map((r, i) => (
-                    <li key={i}>
-                      <span className="dot dot-danger" />
-                      <span>{r.detail}{r.courses?.length ? ` (${r.courses.join(', ')})` : ''}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="muted" style={{ fontSize: 13.5 }}>No active academic risk factors detected for this student.</p>
-              )}
-            </div>
+            <section className="section-open">
+              <header className="section-head">
+                <h2>Risk assessment</h2>
+                <span className="section-head-meta">{totalRiskCount} active</span>
+              </header>
+              <div className="rail-panel" style={{ width: '100%' }}>
+                {riskFactors.length > 0 || aiHigh ? (
+                  <ul className="risk-list">
+                    {riskFactors.map((r, i) => (
+                      <li key={`rf-${i}`}>
+                        <span className="dot dot-danger" />
+                        <span>{r.detail}{r.courses?.length ? ` (${r.courses.join(', ')})` : ''}</span>
+                      </li>
+                    ))}
+                    {aiHigh && (
+                      <li>
+                        <span className="dot dot-danger" />
+                        <span>
+                          <strong>AI early warning ({aiRow.risk_percent}%):</strong>{' '}
+                          {cleanAiReason(aiRow.reasons?.[0]?.text) || `Estimated GPA ${aiRow.predicted_gpa.toFixed(2)}`}
+                        </span>
+                      </li>
+                    )}
+                  </ul>
+                ) : (
+                  <p className="muted" style={{ fontSize: 13.5 }}>No active academic or AI risk signals detected for this student.</p>
+                )}
+              </div>
+            </section>
 
-            {tutoring.length > 0 && (
-              <div className="section-open">
-                <header className="section-head">
-                  <h2>Tutoring requests</h2>
-                  <span className="count-pill">{tutoring.length}</span>
-                </header>
-                <div className="sheet">
+            <section className="section-open">
+              <header className="section-head">
+                <h2>Tutoring requests</h2>
+                <span className="count-pill">{tutoring.length}</span>
+              </header>
+              <div className="sheet">
+                {tutoring.length > 0 ? (
                   <ul className="course-list">
                     {tutoring.map(r => (
                       <li key={r.id} className="course-row request-row">
@@ -215,76 +241,78 @@ export function TeacherStudentDetailPage({ studentId, token, aiRow, initialTab =
                       </li>
                     ))}
                   </ul>
-                </div>
+                ) : (
+                  <p className="muted" style={{ padding: '16px 18px', fontSize: 13 }}>No open tutoring requests from this student.</p>
+                )}
               </div>
-            )}
+            </section>
           </aside>
         </section>
       ) : (
         <section className="split-wide" role="tabpanel">
-          <div className="card">
-            <header className="card-head">
-              <div>
-                <h2>Record advisory note or intervention</h2>
-                <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>Saved to student history and notifies the student</p>
-              </div>
+          <section className="section-open">
+            <header className="section-head">
+              <h2>Record advisory note</h2>
+              <span className="section-head-meta">Notifies student immediately</span>
             </header>
+            <div className="card">
+              <form onSubmit={submitIntervention} className="form-stack">
+                <label>
+                  Intervention type
+                  <select className="select select-block" value={actionType} onChange={e => setActionType(e.target.value)}>
+                    <option value="Consultation Request">Academic Consultation Request</option>
+                    <option value="Tutoring Referral">Tutoring Center Referral</option>
+                    <option value="Attendance Warning">Formal Attendance Warning</option>
+                    <option value="Commendation">Academic Commendation</option>
+                  </select>
+                </label>
+                <label>
+                  Advisory note
+                  <textarea
+                    className="input textarea"
+                    rows={4}
+                    value={notes}
+                    onChange={e => setNotes(e.target.value)}
+                    placeholder="Specify next steps, office hours, or action items for the student…"
+                    maxLength={500}
+                  />
+                </label>
+                {msg && <div className="alert-box alert-success" role="status"><Icons.CheckCircle size={15} /> {msg}</div>}
+                {err && <div className="alert-box alert-danger" role="alert">{err}</div>}
+                <button type="submit" className="btn-primary" disabled={!notes.trim() || submitting} style={{ alignSelf: 'flex-start' }}>
+                  <Icons.Send size={15} /> {submitting ? 'Sending…' : 'Send advisory note'}
+                </button>
+              </form>
+            </div>
+          </section>
 
-            <form onSubmit={submitIntervention} className="form-stack">
-              <label>
-                Intervention type
-                <select className="select select-block" value={actionType} onChange={e => setActionType(e.target.value)}>
-                  <option value="Consultation Request">Academic Consultation Request</option>
-                  <option value="Tutoring Referral">Tutoring Center Referral</option>
-                  <option value="Attendance Warning">Formal Attendance Warning</option>
-                  <option value="Commendation">Academic Commendation</option>
-                </select>
-              </label>
-              <label>
-                Advisory note
-                <textarea
-                  className="input textarea"
-                  rows={4}
-                  value={notes}
-                  onChange={e => setNotes(e.target.value)}
-                  placeholder="Specify next steps, office hours, or action items for the student…"
-                  maxLength={500}
-                />
-              </label>
-              {msg && <div className="alert-box alert-success" role="status"><Icons.CheckCircle size={15} /> {msg}</div>}
-              {err && <div className="alert-box alert-danger" role="alert">{err}</div>}
-              <button type="submit" className="btn-primary" disabled={!notes.trim() || submitting} style={{ alignSelf: 'flex-start' }}>
-                <Icons.Send size={15} /> {submitting ? 'Sending…' : 'Send advisory note'}
-              </button>
-            </form>
-          </div>
-
-          <aside className="rail-panel">
-            <header className="section-head" style={{ marginBottom: 12 }}>
+          <section className="section-open">
+            <header className="section-head">
               <h2>Intervention history</h2>
               <span className="count-pill">{interventions.length}</span>
             </header>
-
-            {interventions.length ? (
-              <div>
-                {interventions.map((inv, i) => (
-                  <div className="intervention-item" key={i}>
-                    <div className="intervention-head">
-                      <span>{inv.action_type}</span>
-                      <span>{new Date(inv.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+            <div className="sheet" style={{ padding: interventions.length ? '4px 20px' : 0 }}>
+              {interventions.length ? (
+                <div>
+                  {interventions.map((inv, i) => (
+                    <div className="intervention-item" key={i}>
+                      <div className="intervention-head">
+                        <span>{inv.action_type}</span>
+                        <span>{new Date(inv.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                      </div>
+                      <p className="intervention-notes">{inv.notes}</p>
                     </div>
-                    <p className="intervention-notes">{inv.notes}</p>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                icon={<Icons.FileText size={20} />}
-                title="No interventions recorded yet"
-                text="Advisory notes sent to this student will appear here chronologically."
-              />
-            )}
-          </aside>
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  icon={<Icons.FileText size={20} />}
+                  title="No interventions recorded yet"
+                  text="Advisory notes sent to this student will appear here chronologically."
+                />
+              )}
+            </div>
+          </section>
         </section>
       )}
     </div>

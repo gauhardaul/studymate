@@ -189,15 +189,20 @@ export function SupportPage({ token, defaultEmail, page }) {
   return (
     <div className="page page-fade">
       <section className="split-wide">
-        <div className="card">
-          <header className="card-head"><h2>New request</h2></header>
-          {sentTo !== null && (
-            <div className="alert-box alert-success" style={{ marginBottom: 14 }}>
-              <Icons.CheckCircle size={16} /> Sent. We will reply to {sentTo || 'your email'} and here.
-            </div>
-          )}
-          <SupportForm token={token} defaultEmail={defaultEmail} page={page} onSent={to => { setSentTo(to); load() }} />
-        </div>
+        <section className="section-open">
+          <header className="section-head">
+            <h2>New request</h2>
+            <span className="section-head-meta">Typical reply within 1 day</span>
+          </header>
+          <div className="card">
+            {sentTo !== null && (
+              <div className="alert-box alert-success" style={{ marginBottom: 14 }}>
+                <Icons.CheckCircle size={16} /> Sent. We will reply to {sentTo || 'your email'} and here.
+              </div>
+            )}
+            <SupportForm token={token} defaultEmail={defaultEmail} page={page} onSent={to => { setSentTo(to); load() }} />
+          </div>
+        </section>
 
         <section className="section-open">
           <header className="section-head">
@@ -217,6 +222,7 @@ export function SupportPage({ token, defaultEmail, page }) {
               <ul className="course-list">
                 {tickets.map(t => {
                   const st = SUPPORT_STATUS[t.status] || SUPPORT_STATUS.open
+                  const catLabel = SUPPORT_CATEGORIES.find(c => c.id === t.category)?.label
                   return (
                     <li key={t.id}>
                       <button
@@ -227,7 +233,7 @@ export function SupportPage({ token, defaultEmail, page }) {
                       >
                         <span className="course-main">
                           <b>{t.subject}</b>
-                          <span>#{t.id} · {timeAgo(t.updated_at)}</span>
+                          <span>#{t.id}{catLabel ? ` · ${catLabel}` : ''} · {timeAgo(t.updated_at)}</span>
                         </span>
                         <Status tone={st.tone}>{st.label}</Status>
                       </button>

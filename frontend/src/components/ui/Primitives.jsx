@@ -262,11 +262,16 @@ export function CustomChartTooltip({ active, payload, label, prefix = 'GPA ' }) 
 /* Portal-rendered accessible dialog so fixed overlays are never clipped by ancestor stacking contexts. */
 export function Modal({ title, subtitle, onClose, size = 'md', busy = false, children, footer }) {
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const onKey = e => {
       if (e.key === 'Escape' && !busy) onClose?.()
     }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      document.removeEventListener('keydown', onKey)
+    }
   }, [onClose, busy])
 
   const content = (

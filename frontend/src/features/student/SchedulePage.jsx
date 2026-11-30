@@ -51,7 +51,19 @@ export function SchedulePage({ sduData, sduLoading, sduStatus, onConnect, onRetr
   const sorted = sortSchedule(schedule)
   const unscheduled = sorted.filter(s => getDayOrder(s) === UNKNOWN_DAY)
   const nextInfo = findNextClass(schedule)
-  const today = new Date().getDay() || 7
+  const now = new Date()
+  const today = now.getDay() || 7
+  const nowMins = now.getHours() * 60 + now.getMinutes()
+  const toMins = str => {
+    const m = /^(\d{1,2}):(\d{2})/.exec(String(str || ''))
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null
+  }
+  const isLiveBlock = (d, s) => {
+    if (d !== today) return false
+    const start = toMins(s._start)
+    const end = toMins(s._end)
+    return start != null && end != null && nowMins >= start && nowMins <= end
+  }
 
   const counts = {}
   const blocksByDay = {}
@@ -61,11 +73,17 @@ export function SchedulePage({ sduData, sduLoading, sduStatus, onConnect, onRetr
     counts[d] = b.length
   })
 
-  const days = counts[7] ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6]
+  const days = counts[7]
+    ? [1, 2, 3, 4, 5, 6, 7]
+    : counts[6]
+      ? [1, 2, 3, 4, 5, 6]
+      : [1, 2, 3, 4, 5]
+  const dayTabDays = counts[7] ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6]
   const defaultDay = counts[today] ? today : (nextInfo?.course ? getDayOrder(nextInfo.course) : 1)
   const day = selectedDay ?? defaultDay
   const blocks = blocksByDay[day] || []
   const countLabel = n => (n ? `${n} class${n > 1 ? 'es' : ''}` : 'Free')
+  const weekClass = days.length === 5 ? 'week-board-5' : days.length === 7 ? 'week-board-7' : ''
 
   return (
     <div className="page page-fade">
@@ -88,7 +106,7 @@ export function SchedulePage({ sduData, sduLoading, sduStatus, onConnect, onRetr
       {viewMode === 'day' ? (
         <>
           <div className="day-strip" role="tablist" aria-label="Day of week">
-            {days.map(d => (
+            {dayTabDays.map(d => (
               <button
                 key={d}
                 type="button"
@@ -112,9 +130,10 @@ export function SchedulePage({ sduData, sduLoading, sduStatus, onConnect, onRetr
               {blocks.length ? (
                 <ol className="timeline">
                   {blocks.map((s, idx) => {
-                    const isNext = s._parts.includes(nextInfo?.course)
+                    const isNow = isLiveBlock(day, s)
+                    const isNext = !isNow && s._parts.includes(nextInfo?.course)
                     return (
-                      <li key={idx} className={`timeline-row ${isNext ? 'is-next' : ''}`}>
+                      <li key={idx} className={`timeline-row ${isNow || isNext ? 'is-next' : ''}`}>
                         <div className="timeline-time">
                           <b>{s._start || 'TBD'}</b>
                           {s._end && <span>{s._end}</span>}
@@ -125,6 +144,7 @@ export function SchedulePage({ sduData, sduLoading, sduStatus, onConnect, onRetr
                         <div className="timeline-body">
                           <h3>
                             {courseTitle(s.course_name, s.course_code)}
+                            {isNow && <span className="tag tag-success">In progress</span>}
                             {isNext && <span className="tag tag-accent">Next</span>}
                             {s.is_online && <span className="tag">Online</span>}
                           </h3>
@@ -146,7 +166,7 @@ export function SchedulePage({ sduData, sduLoading, sduStatus, onConnect, onRetr
           </section>
         </>
       ) : (
-        <section className={`week-board ${days.length === 7 ? 'week-board-7' : ''}`} aria-label="Weekly class timetable">
+        <section className={`week-board ${weekClass}`} aria-label="Weekly class timetable">
           {days.map(d => {
             const dayBlocks = blocksByDay[d] || []
             return (
@@ -157,13 +177,22 @@ export function SchedulePage({ sduData, sduLoading, sduStatus, onConnect, onRetr
                 </header>
                 {dayBlocks.length ? (
                   <ul className="week-day-list">
-                    {dayBlocks.map((s, idx) => (
-                      <li key={idx} className="week-day-item">
-                        <b>{courseTitle(s.course_name, s.course_code)}</b>
-                        <span>{s._start || 'TBD'}{s._end ? `–${s._end}` : ''} · {classLocation(s)}</span>
-                        <span>{lessonType(s.lesson_type)}{s.teacher ? ` · ${teacherName(s.teacher)}` : ''}</span>
-                      </li>
-                    ))}
+                    {dayBlocks.map((s, idx) => {
+                      const isNow = isLiveBlock(d, s)
+                      const isNext = !isNow && s._parts.includes(nextInfo?.course)
+                      return (
+                        <li key={idx} className={`week-day-item ${isNow ? 'is-now' : isNext ? 'is-next' : ''}`}>
+                          <div className="week-day-time">
+                            <span>{s._start || 'TBD'}{s._end ? `–${s._end}` : ''}</span>
+                            {isNow && <span className="tag tag-success">Now</span>}
+                            {isNext && <span className="tag tag-accent">Next</span>}
+                          </div>
+                          <b>{courseTitle(s.course_name, s.course_code)}</b>
+                          <span>{classLocation(s)} · {lessonType(s.lesson_type)}</span>
+                          {s.teacher && <span>{teacherName(s.teacher)}</span>}
+                        </li>
+                      )
+                    })}
                   </ul>
                 ) : (
                   <p className="week-day-free">Free</p>

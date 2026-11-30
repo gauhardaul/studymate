@@ -2,13 +2,14 @@ import React, { useState } from 'react'
 import { api } from '../../services/api.js'
 import { initials } from '../../utils/format.js'
 import { Icons } from '../../components/ui/Icons.jsx'
-import { Pill, Status } from '../../components/ui/Primitives.jsx'
+import { Status } from '../../components/ui/Primitives.jsx'
 import { SetPasswordModal } from '../auth/SetPasswordModal.jsx'
 
 const SETTINGS_NAV = [
-  { id: 'profile',  label: 'Profile',               icon: Icons.User },
-  { id: 'accounts', label: 'Connected Accounts',    icon: Icons.GraduationCap },
-  { id: 'security', label: 'Security & Appearance', icon: Icons.Lock },
+  { id: 'profile',    label: 'Profile',            icon: Icons.User },
+  { id: 'accounts',   label: 'Connected Accounts', icon: Icons.GraduationCap },
+  { id: 'security',   label: 'Security',           icon: Icons.Lock },
+  { id: 'appearance', label: 'Appearance',         icon: Icons.Sun },
 ]
 
 export function SettingsPage({
@@ -26,7 +27,7 @@ export function SettingsPage({
   theme,
   setTheme,
 }) {
-  const [section, setSection] = useState('profile') // 'profile' | 'accounts' | 'security'
+  const [section, setSection] = useState('profile') // 'profile' | 'accounts' | 'security' | 'appearance'
   const [showPassword, setShowPassword] = useState(false)
   const [nameInput, setNameInput] = useState(user?.name || '')
   const [savingName, setSavingName] = useState(false)
@@ -66,7 +67,7 @@ export function SettingsPage({
   return (
     <div className="page page-fade">
       <div className="settings-layout">
-        {/* Left: Focused Settings Section Navigation */}
+        {/* Left: Focused 4-Section Settings Navigation */}
         <aside className="settings-nav" aria-label="Settings sections">
           {SETTINGS_NAV.map(({ id, label, icon: Icon }) => (
             <button
@@ -80,16 +81,6 @@ export function SettingsPage({
               <span>{label}</span>
             </button>
           ))}
-
-          <div className="settings-nav-status">
-            <span className="settings-nav-status-label">Integrations</span>
-            <Status tone={!connected ? 'neutral' : demo ? 'warning' : 'success'}>
-              SDU: {!connected ? 'Disconnected' : demo ? 'Demo mode' : 'Connected'}
-            </Status>
-            <Status tone={moodleAvailable ? 'success' : moodleConnected ? 'warning' : 'neutral'}>
-              Moodle: {moodleAvailable ? 'Connected' : moodleConnected ? 'Reconnect' : 'Not linked'}
-            </Status>
-          </div>
         </aside>
 
         {/* Right: Clean, Border-Light Account Management Workspace */}
@@ -102,8 +93,7 @@ export function SettingsPage({
                   <div className="settings-identity-copy">
                     <h2>{p.fullname || user?.name}</h2>
                     <div className="settings-identity-meta">
-                      <Pill tone="accent">ID {studentId}</Pill>
-                      {programLabel && <span>{programLabel}</span>}
+                      <span>SDU Student Account</span>
                     </div>
                   </div>
                 </div>
@@ -230,55 +220,55 @@ export function SettingsPage({
           )}
 
           {section === 'security' && (
-            <>
-              <section className="settings-surface">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-                  <div className="settings-block-head" style={{ marginBottom: 0 }}>
-                    <h3>StudyMate sign-in password</h3>
-                    <p>Set or update a password to sign in directly with your Student ID or email.</p>
-                  </div>
-                  <button type="button" className="btn-ghost" onClick={() => setShowPassword(true)}>
-                    <Icons.Lock size={15} /> Set or change password
-                  </button>
+            <section className="settings-surface">
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+                <div className="settings-block-head" style={{ marginBottom: 0 }}>
+                  <h3>StudyMate sign-in password</h3>
+                  <p>Set or update a password to sign in directly with your Student ID or email.</p>
                 </div>
-              </section>
+                <button type="button" className="btn-ghost" onClick={() => setShowPassword(true)}>
+                  <Icons.Lock size={15} /> Set or change password
+                </button>
+              </div>
+            </section>
+          )}
 
-              <section className="settings-surface">
-                <div className="settings-block-head">
-                  <h3>Appearance</h3>
-                  <p>Select your preferred StudyMate workspace theme.</p>
-                </div>
+          {section === 'appearance' && (
+            <section className="settings-surface">
+              <div className="settings-block-head">
+                <h3>Appearance</h3>
+                <p>Select your preferred StudyMate workspace theme.</p>
+              </div>
 
-                <div className="theme-choice-grid" role="radiogroup" aria-label="Color theme">
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={theme === 'light'}
-                    className={`theme-choice-card ${theme === 'light' ? 'active' : ''}`}
-                    onClick={() => setTheme('light')}
-                  >
-                    <span className="theme-swatch theme-swatch-light" aria-hidden="true" />
-                    <span className="course-main">
-                      <b>Light</b>
-                      <span>Sunlit campus limestone</span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    role="radio"
-                    aria-checked={theme === 'dark'}
-                    className={`theme-choice-card ${theme === 'dark' ? 'active' : ''}`}
-                    onClick={() => setTheme('dark')}
-                  >
-                    <span className="theme-swatch theme-swatch-dark" aria-hidden="true" />
-                    <span className="course-main">
-                      <b>Dark</b>
-                      <span>Evening architectural slate</span>
-                    </span>
-                  </button>
-                </div>
-              </section>
-            </>
+              <div className="theme-choice-grid" role="radiogroup" aria-label="Color theme">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={theme === 'light'}
+                  className={`theme-choice-card ${theme === 'light' ? 'active' : ''}`}
+                  onClick={() => setTheme('light')}
+                >
+                  <span className="theme-swatch theme-swatch-light" aria-hidden="true" />
+                  <span className="course-main">
+                    <b>Light</b>
+                    <span>Sunlit campus limestone</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={theme === 'dark'}
+                  className={`theme-choice-card ${theme === 'dark' ? 'active' : ''}`}
+                  onClick={() => setTheme('dark')}
+                >
+                  <span className="theme-swatch theme-swatch-dark" aria-hidden="true" />
+                  <span className="course-main">
+                    <b>Dark</b>
+                    <span>Evening architectural slate</span>
+                  </span>
+                </button>
+              </div>
+            </section>
           )}
         </div>
       </div>

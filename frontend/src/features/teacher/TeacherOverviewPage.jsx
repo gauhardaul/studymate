@@ -3,8 +3,10 @@ import { initials } from '../../utils/format.js'
 import { Icons } from '../../components/ui/Icons.jsx'
 import { EmptyState, KpiBand, KpiCell, Pill, ProgressBar, Status } from '../../components/ui/Primitives.jsx'
 
+const cleanSignal = text => String(text || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim()
+
 export function TeacherOverviewPage({ students, aiMap, pmsConnected, syncingPms, onSyncPms, onSelectStudent, onNavigate }) {
-  const atRisk = students.filter(s => s.risk_factors.length > 0)
+  const atRisk = students.filter(s => s.risk_factors.length > 0 || (aiMap[s.id]?.risk_percent ?? 0) >= 50)
   const attStudents = students.filter(s => s.attendance != null)
   const avgAtt = attStudents.length
     ? (attStudents.reduce((a, s) => a + s.attendance, 0) / attStudents.length).toFixed(1)
@@ -16,7 +18,11 @@ export function TeacherOverviewPage({ students, aiMap, pmsConnected, syncingPms,
   const lowAtt = attStudents.filter(s => s.attendance < 70).length
 
   const priority = [...atRisk]
-    .sort((a, b) => (b.risk_factors.length - a.risk_factors.length) || ((a.attendance ?? 100) - (b.attendance ?? 100)))
+    .sort((a, b) => {
+      const aAi = aiMap[a.id]?.risk_percent ?? 0
+      const bAi = aiMap[b.id]?.risk_percent ?? 0
+      return (b.risk_factors.length - a.risk_factors.length) || (bAi - aAi) || ((a.attendance ?? 100) - (b.attendance ?? 100))
+    })
     .slice(0, 6)
 
   return (
@@ -95,6 +101,9 @@ export function TeacherOverviewPage({ students, aiMap, pmsConnected, syncingPms,
               <ul className="student-list">
                 {priority.map(s => {
                   const ai = aiMap[s.id]
+                  const reason = s.risk_factors[0]?.detail
+                    ? `${s.risk_factors[0].detail}${s.risk_factors.length > 1 ? ` (+${s.risk_factors.length - 1})` : ''}`
+                    : cleanSignal(ai?.reasons?.[0]?.text) || 'Elevated AI academic risk'
                   return (
                     <li key={s.id}>
                       <button
@@ -106,15 +115,12 @@ export function TeacherOverviewPage({ students, aiMap, pmsConnected, syncingPms,
                           <span className="avatar avatar-sm">{initials(s.name)}</span>
                           <span className="course-main">
                             <b>{s.name}</b>
-                            <span>
-                              {s.id} · {s.cohort} · {s.risk_factors[0]?.detail}
-                              {s.risk_factors.length > 1 ? ` (+${s.risk_factors.length - 1})` : ''}
-                            </span>
+                            <span>{s.id} · {s.cohort} · {reason}</span>
                           </span>
                         </span>
                         <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                           {ai && <Pill tone={ai.risk_percent >= 50 ? 'danger' : 'warning'}>{ai.risk_percent}% AI</Pill>}
-                          <span className={`att-value tone-${s.attendance != null && s.attendance < 75 ? 'danger' : 'warning'}`}>
+                          <span className={`att-value tone-${s.attendance != null && s.attendance < 75 ? 'danger' : s.attendance != null && s.attendance < 85 ? 'warning' : 'success'}`}>
                             {s.attendance != null ? `${s.attendance}%` : '—'}
                           </span>
                           <Icons.ChevronRight size={15} color="var(--text-muted)" />
@@ -134,42 +140,44 @@ export function TeacherOverviewPage({ students, aiMap, pmsConnected, syncingPms,
           </div>
         </div>
 
-        <aside className="rail-panel" aria-label="Cohort attendance bands">
-          <header className="section-head" style={{ marginBottom: 14 }}>
+        <section className="section-open" aria-label="Cohort attendance bands">
+          <header className="section-head">
             <h2>Attendance bands</h2>
             <button type="button" className="link-btn" onClick={() => onNavigate('analytics')}>
               Analytics <Icons.ArrowRight size={14} />
             </button>
           </header>
 
-          <div className="form-stack">
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
-                <span>On track (≥ 85%)</span>
-                <b className="tabular">{highAtt} students</b>
+          <div className="rail-panel" style={{ width: '100%' }}>
+            <div className="form-stack">
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
+                  <span>On track (≥ 85%)</span>
+                  <b className="tabular">{highAtt} students</b>
+                </div>
+                <ProgressBar pct={attStudents.length ? (highAtt / attStudents.length) * 100 : 0} tone="success" />
               </div>
-              <ProgressBar pct={attStudents.length ? (highAtt / attStudents.length) * 100 : 0} tone="success" />
-            </div>
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
-                <span>Watch (70% – 84%)</span>
-                <b className="tabular">{midAtt} students</b>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
+                  <span>Watch (70% – 84%)</span>
+                  <b className="tabular">{midAtt} students</b>
+                </div>
+                <ProgressBar pct={attStudents.length ? (midAtt / attStudents.length) * 100 : 0} tone="warning" />
               </div>
-              <ProgressBar pct={attStudents.length ? (midAtt / attStudents.length) * 100 : 0} tone="warning" />
-            </div>
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
-                <span>Critical (&lt; 70% FX zone)</span>
-                <b className="tabular">{lowAtt} students</b>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
+                  <span>Critical (&lt; 70% FX zone)</span>
+                  <b className="tabular">{lowAtt} students</b>
+                </div>
+                <ProgressBar pct={attStudents.length ? (lowAtt / attStudents.length) * 100 : 0} tone="danger" />
               </div>
-              <ProgressBar pct={attStudents.length ? (lowAtt / attStudents.length) * 100 : 0} tone="danger" />
             </div>
-          </div>
 
-          <p className="footnote" style={{ marginTop: 16 }}>
-            Students below 70% attendance enter SDU&apos;s FX risk zone for affected courses.
-          </p>
-        </aside>
+            <p className="footnote" style={{ marginTop: 16 }}>
+              Students below 70% attendance enter SDU&apos;s FX risk zone for affected courses.
+            </p>
+          </div>
+        </section>
       </section>
     </div>
   )

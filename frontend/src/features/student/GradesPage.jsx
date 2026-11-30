@@ -11,8 +11,8 @@ import {
 import { courseTitle } from '../../utils/format.js'
 import { Icons } from '../../components/ui/Icons.jsx'
 import {
-  CustomChartTooltip, EmptyState, Modal, PageLoader,
-  ProgressBar, Segmented, SemesterPicker, Tabs,
+  CustomChartTooltip, EmptyState, KpiBand, KpiCell, Modal, PageLoader,
+  ProgressBar, Segmented, SemesterPicker, Status, Tabs,
 } from '../../components/ui/Primitives.jsx'
 import { SduOnboardCard } from '../auth/SduOnboardCard.jsx'
 
@@ -274,11 +274,13 @@ function ForecastSection({ token, onOpenWhatIf }) {
     )
   }
 
+  const hasPredicted = forecastable.some(i => i.forecast.status === 'predicted')
+
   return (
     <article className="card card-flush">
       <header className="group-head">
         <h2>Final grade forecast</h2>
-        <span>This term · 95% range</span>
+        <span>{hasPredicted ? 'This term · 95% confidence range' : 'This term · final graded scores'}</span>
       </header>
       {forecastable.length ? (
         <ul className="course-list">
@@ -317,8 +319,14 @@ function ForecastSection({ token, onOpenWhatIf }) {
       )}
       {forecastable.length > 0 && withoutBreakdown > 0 && (
         <p className="forecast-foot">
-          {withoutBreakdown} {withoutBreakdown === 1 ? 'course has' : 'courses have'} only a running total from SDU.
-          Enter the assessment breakdown in the What-if Planner to see a forecast.
+          {withoutBreakdown} {withoutBreakdown === 1 ? 'course has' : 'courses have'} only a running total from SDU.{' '}
+          {onOpenWhatIf ? (
+            <button type="button" className="link-btn" onClick={() => onOpenWhatIf(null)}>
+              Add syllabus weights in What-if Planner
+            </button>
+          ) : (
+            'Enter the assessment breakdown in the What-if Planner to see a forecast.'
+          )}
         </p>
       )}
     </article>
@@ -390,23 +398,37 @@ export function GradesPage({ sduData, sduLoading, sduStatus, onConnect, token, u
 
   return (
     <div className="page page-fade">
-      <section className="summary-strip" aria-label="Transcript summary">
-        <div className="kpi-cell-lead">
-          <span>Cumulative GPA</span>
-          <b>{gpa != null ? gpa.toFixed(2) : '—'}<small>/ 4.00</small></b>
-        </div>
-        <div>
-          <span>Completed credits</span>
-          <b>{credits}<small>ECTS</small></b>
-        </div>
-        <div>
-          <span>Courses passed</span>
-          <b>{passedCount}<small>{failedCount ? `/ ${passedCount + failedCount}` : 'courses'}</small></b>
-          {inProgressCount > 0 && <em className="strip-note">{inProgressCount} in progress</em>}
-        </div>
-      </section>
+      <KpiBand weighted compact label="Transcript summary">
+        <KpiCell
+          lead
+          label="Cumulative GPA"
+          value={gpa != null ? gpa.toFixed(2) : '—'}
+          unit="/ 4.00"
+          foot={<span className="muted">Weighted by ECTS credits</span>}
+        />
+        <KpiCell
+          label="Completed credits"
+          value={credits}
+          unit={`/ ${DEGREE_CREDITS} ECTS`}
+          foot={<span className="muted">{Math.min(100, Math.round((credits / DEGREE_CREDITS) * 1000) / 10)}% of degree</span>}
+        />
+        <KpiCell
+          label="Courses passed"
+          value={passedCount}
+          unit={failedCount ? `/ ${passedCount + failedCount}` : 'courses'}
+          foot={
+            inProgressCount > 0 ? (
+              <span className="muted">{inProgressCount} in progress</span>
+            ) : failedCount > 0 ? (
+              <Status tone="danger">{failedCount} not passed</Status>
+            ) : (
+              <Status tone="success">All graded courses passed</Status>
+            )
+          }
+        />
+      </KpiBand>
 
-      <div className="toolbar">
+      <div className="tabs-row">
         <Tabs
           label="Grades section"
           value={view}
@@ -458,10 +480,78 @@ export function GradesPage({ sduData, sduLoading, sduStatus, onConnect, token, u
           <section key={g.key} className="section-open">
             <header className="section-head">
               <h2>{g.name.replace('Sem', 'Semester')}</h2>
-              <span className="section-head-meta tabular">{g.gpa != null ? `GPA ${g.gpa.toFixed(2)} · ` : ''}{g.credits} ECTS · Select a course for breakdown & notes</span>
+              <span className="section-head-meta tabular">{g.gpa != null ? `GPA ${g.gpa.toFixed(2)} · ` : ''}{g.credits} ECTS · Click any course for breakdown & notes</span>
             </header>
             <div className="sheet">
-              <ul className="course-list">
+              <div className="table-wrap teacher-table-desktop">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 44 }} aria-label="Pin" />
+                      <th>Course</th>
+                      <th className="col-num">ECTS</th>
+                      <th>Status</th>
+                      <th className="col-num">Score</th>
+                      <th className="col-num">Grade</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {orderByPins(g.courses, pins).map((c, idx) => {
+                      const score = c.grade_percent ?? c.grade
+                      const pinned = pins.includes(courseKey(c))
+                      const inProg = isInProgress(c)
+                      const failed = isFailed(c)
+                      return (
+                        <tr
+                          key={`${courseKey(c)}-${idx}`}
+                          className={`row-clickable${pinned ? ' course-row-pinned' : ''}`}
+                          tabIndex={0}
+                          onClick={() => setBreakdownFor(c)}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault()
+                              setBreakdownFor(c)
+                            }
+                          }}
+                          title="View grade breakdown and course notes"
+                        >
+                          <td style={{ paddingRight: 4 }}>
+                            <PinToggle pinned={pinned} courseName={c.course_name} onToggle={() => togglePinned(courseKey(c))} />
+                          </td>
+                          <td>
+                            <div className="course-main">
+                              <b>{courseTitle(c.course_name, c.course_code)}</b>
+                              <span>{c.course_code}</span>
+                            </div>
+                          </td>
+                          <td className="col-num text-sec">{ectsOf(c)}</td>
+                          <td>
+                            {inProg ? (
+                              <Status tone="accent">In progress</Status>
+                            ) : failed ? (
+                              <Status tone="danger">Not passed</Status>
+                            ) : (
+                              <span className="muted" style={{ fontSize: 12.5 }}>Completed</span>
+                            )}
+                          </td>
+                          <td className="col-num">
+                            {inProg ? <span className="muted">—</span> : <b>{formatScore(score)}</b>}
+                          </td>
+                          <td className="col-num">
+                            {inProg ? (
+                              <span className="grade grade-wide tint-neutral">IP</span>
+                            ) : (
+                              <span className={`grade tint-${gradeTone(c.letter_grade)}`}>{c.letter_grade || '—'}</span>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <ul className="course-list teacher-cards-mobile">
                 {orderByPins(g.courses, pins).map((c, idx) => {
                   const score = c.grade_percent ?? c.grade
                   const pinned = pins.includes(courseKey(c))
@@ -478,7 +568,6 @@ export function GradesPage({ sduData, sduLoading, sduStatus, onConnect, token, u
                           setBreakdownFor(c)
                         }
                       }}
-                      title="View grade breakdown and course notes"
                     >
                       <PinToggle pinned={pinned} courseName={c.course_name} onToggle={() => togglePinned(courseKey(c))} />
                       <div className="course-main">

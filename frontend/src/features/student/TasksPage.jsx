@@ -31,10 +31,36 @@ export function TasksPage({ userId, sduData, sduStatus, deadlines, onOpenMoodle,
   const filteredOverdue = filterDeadlines(overdue, activeFilter, stripTeacher)
   const shownList = deadlineFilter === 'overdue' ? filteredOverdue : filteredUpcoming
 
+  const soonCutoff = Date.now() + 48 * 3600 * 1000
+  const dueSoon = deadlineFilter === 'upcoming'
+    ? filteredUpcoming.filter(d => new Date(d.due_at).getTime() <= soonCutoff)
+    : []
+  const dueLater = deadlineFilter === 'upcoming'
+    ? filteredUpcoming.filter(d => new Date(d.due_at).getTime() > soonCutoff)
+    : []
+  const splitUpcoming = dueSoon.length > 0 && dueLater.length > 0
+
+  const renderDeadlineRow = (d, urgent = false) => (
+    <li key={d.id} className="deadline" style={{ padding: '12px 18px' }}>
+      <span className={`deadline-dot ${deadlineFilter === 'overdue' || urgent ? 'deadline-dot-danger' : ''}`} />
+      <div className="course-main">
+        <b>{d.title}</b>
+        <span>{deadlineCourse(d)}</span>
+      </div>
+      {deadlineFilter === 'overdue' ? (
+        <Pill tone="danger">Overdue</Pill>
+      ) : urgent ? (
+        <Pill tone="warning">{dueLabel(d.due_at)}</Pill>
+      ) : (
+        <span className="deadline-when">{dueLabel(d.due_at)}</span>
+      )}
+    </li>
+  )
+
   return (
     <div className="page page-fade">
-      <section className="split-wide">
-        {/* Left: Open Moodle Deadlines Workspace */}
+      <section className="split">
+        {/* Left: Moodle Deadlines Workspace */}
         <div className="section-open">
           <header className="section-head">
             <div>
@@ -98,26 +124,22 @@ export function TasksPage({ userId, sduData, sduStatus, deadlines, onOpenMoodle,
                 />
               </div>
 
-              <div className="sheet" style={{ padding: '4px 18px' }}>
+              <div className="sheet">
                 {shownList.length ? (
-                  <ul className="deadline-list">
-                    {shownList.map(d => (
-                      <li key={d.id} className="deadline">
-                        <span className={`deadline-dot ${deadlineFilter === 'overdue' ? 'deadline-dot-danger' : ''}`} />
-                        <div className="course-main">
-                          <b>{d.title}</b>
-                          <span>{deadlineCourse(d)}</span>
-                        </div>
-                        {deadlineFilter === 'overdue' ? (
-                          <Pill tone="danger">Overdue</Pill>
-                        ) : (
-                          <span className="deadline-when">{dueLabel(d.due_at)}</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                  splitUpcoming ? (
+                    <>
+                      <div className="deadline-group-head">Due within 48 hours ({dueSoon.length})</div>
+                      <ul className="deadline-list">{dueSoon.map(d => renderDeadlineRow(d, true))}</ul>
+                      <div className="deadline-group-head">Later this week ({dueLater.length})</div>
+                      <ul className="deadline-list">{dueLater.map(d => renderDeadlineRow(d, false))}</ul>
+                    </>
+                  ) : (
+                    <ul className="deadline-list">
+                      {shownList.map(d => renderDeadlineRow(d, deadlineFilter === 'upcoming' && new Date(d.due_at).getTime() <= soonCutoff))}
+                    </ul>
+                  )
                 ) : (
-                  <p id="tasks-deadlines-empty" className="muted" style={{ padding: '24px 0', fontSize: 13.5 }}>
+                  <p id="tasks-deadlines-empty" className="muted" style={{ padding: '24px 18px', fontSize: 13.5 }}>
                     {deadlineFilter === 'overdue'
                       ? 'No overdue assignments.'
                       : activeFilter === ALL_COURSES
@@ -126,19 +148,11 @@ export function TasksPage({ userId, sduData, sduStatus, deadlines, onOpenMoodle,
                   </p>
                 )}
               </div>
-
-              {deadlineFilter === 'upcoming' && overdue.length > 0 && (
-                <div className="up-overdue">
-                  <button type="button" className="link-btn" onClick={() => setDeadlineFilter('overdue')}>
-                    <Status tone="danger">{overdue.length} overdue assignment{overdue.length > 1 ? 's' : ''} not submitted — view overdue</Status>
-                  </button>
-                </div>
-              )}
             </>
           )}
         </div>
 
-        {/* Right: Quiet Companion Personal Checklist Rail */}
+        {/* Right: Matched Companion Personal Checklist */}
         <StudyChecklistCard userId={userId} />
       </section>
     </div>

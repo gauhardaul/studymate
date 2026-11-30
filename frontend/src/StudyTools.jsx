@@ -84,15 +84,21 @@ export function StudyChecklistCard({ userId }) {
   const { done, total } = taskSummary(tasks)
 
   return (
-    <aside className="rail-panel study-card">
-      <header className="section-head" style={{ marginBottom: 14 }}>
-        <h2>Personal checklist</h2>
+    <section className="section-open">
+      <header className="section-head">
+        <div>
+          <h2>Personal checklist</h2>
+          <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+            {total > 0 ? `${done} of ${total} completed` : 'Track personal study tasks alongside Moodle'}
+          </p>
+        </div>
         {total > 0 && (
           <span className="count-pill" aria-label={`${done} of ${total} done`}>
             {done}/{total}
           </span>
         )}
       </header>
+      <aside className="rail-panel study-card">
 
       <form className="study-add" onSubmit={submit} noValidate>
         <label className="sr-only" htmlFor={inputId}>New study task</label>
@@ -180,21 +186,54 @@ export function StudyChecklistCard({ userId }) {
         </ul>
       )}
     </aside>
+    </section>
   )
 }
 
-/* US-29: Study focus timer */
+const FOCUS_STORAGE_KEY = 'sm_focus_timer_v1'
+
+function loadPersistedFocus() {
+  const storage = getStorage()
+  if (!storage) return null
+  try {
+    const raw = JSON.parse(storage.getItem(FOCUS_STORAGE_KEY))
+    if (!raw || typeof raw !== 'object') return null
+    const minutes = Number.isInteger(raw.minutes) && raw.minutes >= 1 && raw.minutes <= 180 ? raw.minutes : 25
+    const mode = ['focus', 'short', 'long'].includes(raw.mode) ? raw.mode : 'focus'
+    const sessions = Number.isInteger(raw.sessions) && raw.sessions >= 0 ? raw.sessions : 0
+    const autoBreak = typeof raw.autoBreak === 'boolean' ? raw.autoBreak : true
+    let timer = raw.timer && typeof raw.timer.remainingMs === 'number' ? raw.timer : idleTimer(minutes * 60 * 1000)
+    if (timer.status === 'running') {
+      timer = tickTimer(timer, Date.now())
+    }
+    return { minutes, mode, sessions, autoBreak, timer }
+  } catch {
+    return null
+  }
+}
+
+/* US-29: Study focus timer (persists across route navigation) */
 export function FocusTimerCard() {
-  const [minutes, setMinutes] = useState(25)
-  const [customMinutes, setCustomMinutes] = useState('30')
-  const [mode, setMode] = useState('focus')
-  const [sessions, setSessions] = useState(0)
-  const [autoBreak, setAutoBreak] = useState(true)
+  const [initial] = useState(() => loadPersistedFocus())
+  const [minutes, setMinutes] = useState(initial?.minutes ?? 25)
+  const [customMinutes, setCustomMinutes] = useState(String(initial?.minutes ?? 25))
+  const [showCustom, setShowCustom] = useState(false)
+  const [mode, setMode] = useState(initial?.mode ?? 'focus')
+  const [sessions, setSessions] = useState(initial?.sessions ?? 0)
+  const [autoBreak, setAutoBreak] = useState(initial?.autoBreak ?? true)
   const [message, setMessage] = useState('')
-  const [timer, setTimer] = useState(() => idleTimer())
+  const [timer, setTimer] = useState(() => initial?.timer ?? idleTimer())
 
   const { status } = timer
   const duration = mode === 'short' ? 5 : mode === 'long' ? 15 : minutes
+
+  useEffect(() => {
+    const storage = getStorage()
+    if (!storage) return
+    try {
+      storage.setItem(FOCUS_STORAGE_KEY, JSON.stringify({ minutes, mode, sessions, autoBreak, timer }))
+    } catch {}
+  }, [minutes, mode, sessions, autoBreak, timer])
 
   useEffect(() => {
     if (timer.status !== 'running') return
@@ -232,18 +271,21 @@ export function FocusTimerCard() {
 
   const changeDuration = value => {
     setMinutes(value)
+    setCustomMinutes(String(value))
     setMode('focus')
     setMessage('')
     setTimer(idleTimer(value * 60 * 1000))
   }
 
-  const applyCustomTime = () => {
+  const applyCustomTime = e => {
+    e?.preventDefault()
     const value = Number(customMinutes)
     if (!Number.isInteger(value) || value < 1 || value > 180) {
       setMessage('Enter a duration from 1 to 180 minutes.')
       return
     }
     changeDuration(value)
+    setShowCustom(false)
   }
 
   const progress = Math.min(100, Math.max(0, (1 - timer.remainingMs / (duration * 60 * 1000)) * 100))
@@ -252,7 +294,7 @@ export function FocusTimerCard() {
   return (
     <article className="card focus-timer-v2">
       <header className="card-head" style={{ marginBottom: 0 }}>
-        <h2>Focus session</h2>
+        <h2>{mode === 'focus' ? 'Focus session' : mode === 'short' ? 'Short break' : 'Long break'}</h2>
         <span className="muted tabular">{duration} min</span>
       </header>
 
@@ -308,42 +350,6 @@ export function FocusTimerCard() {
         </div>
       </div>
 
-      {mode === 'focus' && (
-        <>
-          <div className="focus-presets">
-            {[15, 25, 45, 60].map(value => (
-              <button
-                key={value}
-                type="button"
-                className={minutes === value ? 'btn-primary btn-sm' : 'btn-ghost btn-sm'}
-                onClick={() => changeDuration(value)}
-                disabled={locked}
-              >
-                {value} min
-              </button>
-            ))}
-          </div>
-
-          <div className="focus-custom-time">
-            <input
-              className="input"
-              type="number"
-              min="1"
-              max="180"
-              step="1"
-              value={customMinutes}
-              onChange={e => setCustomMinutes(e.target.value)}
-              placeholder="Minutes"
-              aria-label="Custom focus duration"
-              disabled={locked}
-            />
-            <button type="button" className="btn-ghost btn-sm" onClick={applyCustomTime} disabled={locked}>
-              Set time
-            </button>
-          </div>
-        </>
-      )}
-
       <div className="timer-controls">
         {status === 'running' ? (
           <button type="button" className="btn-ghost" onClick={() => setTimer(t => pauseTimer(t, Date.now()))}>
@@ -355,7 +361,7 @@ export function FocusTimerCard() {
             className="btn-primary"
             onClick={() => { setMessage(''); setTimer(t => startTimer(t, Date.now())) }}
           >
-            {status === 'paused' ? 'Resume' : 'Start'}
+            {status === 'paused' ? 'Resume' : 'Start session'}
           </button>
         )}
         <button
@@ -368,6 +374,52 @@ export function FocusTimerCard() {
         </button>
       </div>
 
+      {mode === 'focus' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div className="focus-presets">
+            {[15, 25, 45, 60].map(value => (
+              <button
+                key={value}
+                type="button"
+                className={minutes === value && !showCustom ? 'btn-primary btn-sm' : 'btn-ghost btn-sm'}
+                onClick={() => { setShowCustom(false); changeDuration(value) }}
+                disabled={locked}
+              >
+                {value} min
+              </button>
+            ))}
+            <button
+              type="button"
+              className={showCustom || ![15, 25, 45, 60].includes(minutes) ? 'btn-primary btn-sm' : 'btn-ghost btn-sm'}
+              onClick={() => setShowCustom(v => !v)}
+              disabled={locked}
+            >
+              Custom
+            </button>
+          </div>
+
+          {showCustom && (
+            <form className="focus-custom-time" onSubmit={applyCustomTime}>
+              <input
+                className="input"
+                type="number"
+                min="1"
+                max="180"
+                step="1"
+                value={customMinutes}
+                onChange={e => setCustomMinutes(e.target.value)}
+                placeholder="Minutes"
+                aria-label="Custom focus duration"
+                disabled={locked}
+              />
+              <button type="submit" className="btn-ghost btn-sm" disabled={locked}>
+                Set time
+              </button>
+            </form>
+          )}
+        </div>
+      )}
+
       <label className="focus-auto-break">
         <input type="checkbox" checked={autoBreak} onChange={e => setAutoBreak(e.target.checked)} />
         Automatically switch to break after focus
@@ -378,17 +430,7 @@ export function FocusTimerCard() {
         <strong>{sessions} {sessions === 1 ? 'session' : 'sessions'}</strong>
       </div>
 
-      <p className="timer-note muted" role="status">
-        {message || (
-          status === 'paused'
-            ? 'Session paused.'
-            : status === 'running'
-              ? mode === 'focus' ? 'Stay focused until the timer finishes.' : 'Take a short break and recharge.'
-              : status === 'done'
-                ? 'Session completed.'
-                : mode === 'focus' ? 'Choose a duration and start focusing.' : 'Ready for your break.'
-        )}
-      </p>
+      {message && <p className="timer-note muted" role="status">{message}</p>}
     </article>
   )
 }

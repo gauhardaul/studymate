@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { api } from '../../services/api.js'
 import { currentTermCourses } from '../../utils/academics.js'
 import { Icons } from '../../components/ui/Icons.jsx'
-import { EmptyState } from '../../components/ui/Primitives.jsx'
+import { EmptyState, Pill } from '../../components/ui/Primitives.jsx'
 
 const DEFAULT_WHATIF_ROWS = [
   { name: 'Midterm', weight: 30, score: '' },
@@ -239,10 +239,13 @@ export function WhatIfPage({ token, transcript = [], initialCourse = null }) {
                 </span>
               </div>
               {WHATIF_SOURCE_HINTS[source] && (
-                <p className="whatif-hint">
-                  {sourceLabel && <b>{sourceLabel}. </b>}
-                  {WHATIF_SOURCE_HINTS[source]}
-                </p>
+                <details className="disclosure-quiet">
+                  <summary>
+                    <span>About syllabus weights{sourceLabel ? ` · ${sourceLabel}` : ''}</span>
+                    <Icons.ChevronDown size={14} className="disclosure-chevron" />
+                  </summary>
+                  <div className="disclosure-quiet-body">{WHATIF_SOURCE_HINTS[source]}</div>
+                </details>
               )}
             </>
           )}
@@ -278,23 +281,31 @@ export function WhatIfPage({ token, transcript = [], initialCourse = null }) {
 
           {err && <div className="alert-box alert-danger">{err}</div>}
 
-          {result ? (
-            <div className={`whatif-result ${result.feasible ? 'feasible' : 'infeasible'}`} role="status" aria-live="polite">
-              <span style={{ flexShrink: 0, marginTop: 2 }}>
-                {result.feasible
-                  ? <Icons.CheckCircle size={20} color="var(--success)" />
-                  : <Icons.AlertTriangle size={20} color="var(--danger)" />}
-              </span>
-              <div>
-                <b>{result.message}</b>
-                <p>
-                  {result.feasible
-                    ? 'This target is achievable (≤ 100%). Your scenario has also been saved for this course.'
-                    : 'This required score exceeds 100% — consider adjusting your target or reviewing weights.'}
-                </p>
+          {result ? (() => {
+            const needed = result.needed_score ?? result.required_score
+            return (
+              <div className={`whatif-result ${result.feasible ? 'feasible' : 'infeasible'}`} role="status" aria-live="polite">
+                <div className="whatif-result-top">
+                  {needed != null && Number.isFinite(Number(needed)) && (
+                    <span className={`whatif-result-score ${result.feasible ? 'tone-success' : 'tone-danger'}`}>
+                      {Number(needed).toFixed(1)}%
+                    </span>
+                  )}
+                  <Pill tone={result.feasible ? 'success' : 'danger'}>
+                    {result.feasible ? 'Achievable' : 'Exceeds 100%'}
+                  </Pill>
+                </div>
+                <div>
+                  <b>{result.message}</b>
+                  <p>
+                    {result.feasible
+                      ? 'Your scenario has been saved and synced with Goals and Grades.'
+                      : 'Consider adjusting your target score or checking your syllabus weights.'}
+                  </p>
+                </div>
               </div>
-            </div>
-          ) : (
+            )
+          })() : (
             <p className="footnote">
               Results appear here and automatically sync your syllabus breakdown with Goals and Grades.
             </p>

@@ -371,6 +371,10 @@
   max-width: 780px;
 }
 
+.page-medium {
+  max-width: 940px;
+}
+
 .page-loader {
   display: flex;
   flex-direction: column;
@@ -638,16 +642,17 @@
 
 .kpi-cell-lead {
   position: relative;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-soft) 55%, var(--surface)) 0%, var(--surface) 100%);
+  background: var(--surface);
 }
 
 .kpi-cell-lead::before {
   content: '';
   position: absolute;
   left: 0;
-  top: 0;
-  bottom: 0;
+  top: 14px;
+  bottom: 14px;
   width: 3px;
+  border-radius: 0 3px 3px 0;
   background: var(--accent);
 }
 
@@ -673,7 +678,7 @@
 }
 
 .kpi-cell-lead .kpi-value {
-  font-size: 33px;
+  font-size: 31px;
 }
 
 .kpi-band-compact .kpi-value {
@@ -685,7 +690,7 @@
 }
 
 .kpi-unit {
-  margin-left: 5px;
+  margin-left: 6px;
   font-family: var(--font);
   font-size: 13px;
   font-weight: 500;
@@ -1647,8 +1652,15 @@ button.avatar:hover {
   transition-property: background-color;
   transition-duration: var(--dur-fast);
 }
-.notif-row.unread {
-  box-shadow: inset 3px 0 0 var(--accent);
+.notif-row.unread::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
 }
 .notif-row:hover { background: var(--surface-panel); }
 .notif-icon {
@@ -1987,29 +1999,30 @@ button.avatar:hover {
   }
 
   .campus-hero {
-    min-height: 292px;
+    min-height: 256px;
   }
 
   .campus-hero-bg::before {
-    height: 150px;
+    height: 144px;
     bottom: auto;
-    background-position: 54% 38%;
+    background-position: 54% 40%;
   }
 
-  .campus-hero-bg::after {
+  .campus-hero-bg::after,
+  [data-theme="dark"] .campus-hero-bg::after {
     background: linear-gradient(
       180deg,
-      rgba(11, 25, 49, 0.05) 0px,
-      rgba(11, 25, 49, 0.14) 94px,
-      rgba(11, 25, 49, 0.94) 142px,
-      rgba(11, 25, 49, 1) 152px
+      rgba(11, 25, 49, 0.04) 0px,
+      rgba(11, 25, 49, 0.16) 86px,
+      rgba(11, 25, 49, 0.92) 136px,
+      var(--sdu-navy) 146px
     );
   }
 
   .campus-hero-inner {
-    padding: 162px 18px 18px;
+    padding: 132px 18px 18px;
     justify-content: flex-end;
-    gap: 14px;
+    gap: 12px;
   }
 
   .campus-hero-copy {
@@ -2018,6 +2031,18 @@ button.avatar:hover {
 }
 
 @media (max-width: 640px) {
+  .tab-bar {
+    gap: 2px;
+    -webkit-overflow-scrolling: touch;
+    mask-image: linear-gradient(90deg, #000 0%, #000 90%, transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 90%, transparent 100%);
+    padding-right: 18px;
+  }
+
+  .tab-btn {
+    padding: 8px 11px;
+    font-size: 13px;
+  }
   .card {
     padding: 16px;
   }

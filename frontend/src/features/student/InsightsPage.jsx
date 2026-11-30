@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, LabelList, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { api } from '../../services/api.js'
 import { nextWeekdaySlots, shortLabel } from '../../utils/format.js'
 import { Icons } from '../../components/ui/Icons.jsx'
@@ -108,25 +108,32 @@ function SubjectComparisonCard({ ranked, average, strengths, threshold }) {
         <h2>Subject comparison</h2>
         {average != null && <span className="muted tabular">Term average {average}%</span>}
       </header>
-      <div style={{ width: '100%', minHeight: data.length * COMPARISON_ROW_HEIGHT + 30 }}>
-        <ResponsiveContainer width="100%" height={data.length * COMPARISON_ROW_HEIGHT + 30} minWidth={240} debounce={0}>
-          <BarChart data={data} layout="vertical" margin={{ top: 0, right: 16, left: 4, bottom: 0 }} barCategoryGap={8}>
+      <div style={{ width: '100%', minHeight: data.length * COMPARISON_ROW_HEIGHT + 36 }}>
+        <ResponsiveContainer width="100%" height={data.length * COMPARISON_ROW_HEIGHT + 36} minWidth={240} debounce={0}>
+          <BarChart data={data} layout="vertical" margin={{ top: 14, right: 44, left: 4, bottom: 0 }} barCategoryGap={8}>
             <CartesianGrid horizontal={false} stroke="var(--border)" />
             <XAxis type="number" domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
             <YAxis type="category" dataKey="course" width={210} tick={<ComparisonTick />} tickLine={false} axisLine={false} />
             <Tooltip content={<ComparisonTooltip average={average} />} cursor={{ fill: 'var(--surface-2)' }} />
-            {average != null && <ReferenceLine x={average} stroke="var(--text-muted)" strokeDasharray="4 4" />}
-            <Bar dataKey="score" fill="var(--accent)" radius={[0, 4, 4, 0]} maxBarSize={16} isAnimationActive={false} />
+            {average != null && (
+              <ReferenceLine
+                x={average}
+                stroke="var(--text-muted)"
+                strokeDasharray="4 4"
+                label={{ value: `Avg ${average}%`, position: 'top', fill: 'var(--text-muted)', fontSize: 11 }}
+              />
+            )}
+            <Bar dataKey="score" fill="var(--accent)" radius={[0, 4, 4, 0]} maxBarSize={16} isAnimationActive={false}>
+              <LabelList dataKey="score" position="right" formatter={v => `${v}%`} fill="var(--text-secondary)" fontSize={11.5} />
+            </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <p className="strengths-line">
-        {strengthNames.length ? (
-          <>Academic strengths: {strengthNames.map(name => <span key={name} className="tag tag-success">{name}</span>)}</>
-        ) : (
+      {!strengthNames.length && (
+        <p className="strengths-line">
           <span className="muted">No subject above {threshold}% yet — your academic strengths will appear here once one is.</span>
-        )}
-      </p>
+        </p>
+      )}
     </article>
   )
 }
@@ -354,7 +361,7 @@ export function InsightsPage({ token, sduStatus, onConnect }) {
                               ) : r.score < 75 ? (
                                 <span className="tag tag-warning">Watch</span>
                               ) : (
-                                <span className="tag">On track</span>
+                                <span className="muted" style={{ fontSize: 12.5 }}>On track</span>
                               )}
                             </td>
                           </tr>

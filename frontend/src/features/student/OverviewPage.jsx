@@ -69,7 +69,10 @@ export function OverviewPage({
 
   const shownAttendance = isCurrent ? attendanceList : pastAttendance.list
   const attendance = calcOverallAttendance(shownAttendance)
-  const attStanding = attendanceStanding(attendance)
+  const anyAttWarn = shownAttendance.some(a => absenceOf(a) >= ABSENCE_WARN)
+  const attStanding = !anyAttWarn && attendance >= 85
+    ? { tone: 'success', label: 'All courses within limit' }
+    : attendanceStanding(attendance)
   const pastAttendanceNote = pastAttendance.loading
     ? 'Loading…'
     : pastAttendance.failed
@@ -84,6 +87,8 @@ export function OverviewPage({
   const upcomingDeadlines = (deadlines.data?.upcoming || []).slice(0, 3)
   const overdueDeadlines = deadlines.data?.overdue || []
   const moodleIssue = deadlines.data?.moodle_connected && !deadlines.data?.available
+
+  const conciseRiskReason = text => String(text || '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim()
 
   /* Prioritized academic warnings */
   const attention = [
@@ -118,7 +123,7 @@ export function OverviewPage({
       ? [{
           tone: 'warning',
           title: `Elevated academic risk (${riskSummary.risk_percent}%)`,
-          text: riskSummary.reasons?.[0]?.text || `Predicted GPA ${riskSummary.predicted_gpa.toFixed(2)} — review prevention steps`,
+          text: conciseRiskReason(riskSummary.reasons?.[0]?.text) || `Predicted GPA ${riskSummary.predicted_gpa.toFixed(2)} — review prevention steps`,
           tab: 'risk',
         }]
       : []),
@@ -259,31 +264,33 @@ export function OverviewPage({
             </button>
           </div>
 
-          {deadlines.err || (deadlines.data && !deadlines.data.available) ? (
-            <p className="muted up-empty">
-              {deadlines.err || (deadlines.data?.moodle_connected ? deadlines.data.reason : 'Moodle is not connected.')}{' '}
-              <button type="button" className="link-btn" onClick={onOpenMoodle}>
-                {deadlines.data?.moodle_connected ? 'Reconnect' : 'Connect Moodle'}
-              </button>
-            </p>
-          ) : !deadlines.data ? (
-            <div className="skeleton" style={{ height: 48, marginTop: 8 }} />
-          ) : !upcomingDeadlines.length ? (
-            <p className="muted up-empty">Nothing due in the next 7 days.</p>
-          ) : (
-            <ul className="deadline-list">
-              {upcomingDeadlines.map(d => (
-                <li key={d.id} className="deadline">
-                  <span className="deadline-dot" />
-                  <div className="course-main">
-                    <b>{d.title}</b>
-                    <span>{d.course ? stripTeacher(d.course) : d.type}</span>
-                  </div>
-                  <span className="deadline-when">{dueLabel(d.due_at)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="sheet" style={{ padding: '4px 16px' }}>
+            {deadlines.err || (deadlines.data && !deadlines.data.available) ? (
+              <p className="muted" style={{ padding: '14px 0', fontSize: 13.5 }}>
+                {deadlines.err || (deadlines.data?.moodle_connected ? deadlines.data.reason : 'Moodle is not connected.')}{' '}
+                <button type="button" className="link-btn" onClick={onOpenMoodle}>
+                  {deadlines.data?.moodle_connected ? 'Reconnect' : 'Connect Moodle'}
+                </button>
+              </p>
+            ) : !deadlines.data ? (
+              <div className="skeleton" style={{ height: 48, margin: '10px 0' }} />
+            ) : !upcomingDeadlines.length ? (
+              <p className="muted" style={{ padding: '14px 0', fontSize: 13.5 }}>Nothing due in the next 7 days.</p>
+            ) : (
+              <ul className="deadline-list">
+                {upcomingDeadlines.map(d => (
+                  <li key={d.id} className="deadline">
+                    <span className="deadline-dot" />
+                    <div className="course-main">
+                      <b>{d.title}</b>
+                      <span>{d.course ? stripTeacher(d.course) : d.type}</span>
+                    </div>
+                    <span className="deadline-when">{dueLabel(d.due_at)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
           {overdueDeadlines.length > 0 && (
             <p className="up-overdue">

@@ -482,18 +482,13 @@ export function GoalsPage({ token, onOpenWhatIf }) {
           onChange={setMode}
           options={[
             { id: 'track', label: 'Overview' },
-            { id: 'edit', label: 'Edit Goals' },
+            { id: 'edit', label: 'Edit targets' },
           ]}
         />
         <div className="toolbar-end">
           <button type="button" className="btn-ghost btn-sm" onClick={() => onOpenWhatIf(null)}>
             <Icons.Sliders size={14} /> What-if Planner
           </button>
-          {mode === 'track' && (
-            <button type="button" className="btn-primary btn-sm" onClick={() => setMode('edit')}>
-              <Icons.Edit size={14} /> Edit goals
-            </button>
-          )}
         </div>
       </div>
 
@@ -538,7 +533,7 @@ export function GoalsPage({ token, onOpenWhatIf }) {
                         <th className="col-num">Current</th>
                         <th className="col-num">Target</th>
                         <th>Status</th>
-                        <th className="col-num">Action</th>
+                        <th className="col-num">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -562,17 +557,22 @@ export function GoalsPage({ token, onOpenWhatIf }) {
                               {c.target != null && ev.status ? (
                                 <GoalStatus status={ev.status} />
                               ) : (
-                                <button type="button" className="link-btn" onClick={() => setMode('edit')}>Set target</button>
+                                <span className="muted">—</span>
                               )}
                             </td>
                             <td className="col-num">
-                              <button
-                                type="button"
-                                className="link-btn"
-                                onClick={() => onOpenWhatIf({ code: c.code, course: c.course, score: c.score, target: c.target })}
-                              >
-                                Simulate <Icons.ArrowRight size={13} />
-                              </button>
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 14 }}>
+                                {c.target == null && (
+                                  <button type="button" className="link-btn" onClick={() => setMode('edit')}>Set target</button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="link-btn"
+                                  onClick={() => onOpenWhatIf({ code: c.code, course: c.course, score: c.score, target: c.target })}
+                                >
+                                  Simulate <Icons.ArrowRight size={13} />
+                                </button>
+                              </span>
                             </td>
                           </tr>
                         )
@@ -602,7 +602,12 @@ export function GoalsPage({ token, onOpenWhatIf }) {
                 <h2>Overall academic targets</h2>
                 <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>Set your cumulative GPA and term attendance targets</p>
               </div>
-              {saved && <Status tone="success">Saved</Status>}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                {saved && <Status tone="success">Saved</Status>}
+                <button type="submit" className="btn-primary btn-sm" disabled={busy}>
+                  {busy ? 'Saving…' : 'Save goals'}
+                </button>
+              </div>
             </header>
 
             <div className="goal-fields">
@@ -709,8 +714,6 @@ export function GoalsPage({ token, onOpenWhatIf }) {
               )}
             </div>
           </section>
-
-          <AttendanceRecovery attendance={attendance} />
 
           {notice && <div className="alert-box alert-warning"><Icons.AlertTriangle size={16} /><span>{notice}</span></div>}
           {err && <div className="alert-box alert-danger">{err}</div>}
