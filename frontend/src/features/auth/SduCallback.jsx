@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { api, getSduCallbackUri } from '../../services/api.js'
 import { Icons } from '../../components/ui/Icons.jsx'
+import { LogoLoader } from '../../components/ui/Primitives.jsx'
 
 export function SduCallback({ onLogin }) {
   const [status, setStatus] = useState('processing')
@@ -81,7 +82,7 @@ export function SduCallback({ onLogin }) {
   return (
     <div className="sdu-callback-container">
       <div className="sdu-callback-card">
-        <div className="spinner spinner-lg" />
+        <LogoLoader size={56} />
         <h2>Connecting to SDU…</h2>
         <p>Checking your SDU account. Grades and schedule load right after.</p>
       </div>

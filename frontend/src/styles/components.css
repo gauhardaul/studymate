@@ -2092,3 +2092,41 @@ button.avatar:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ─── Logo loader: the StudyMate logo turning like a coin while the app loads ─── */
+.logo-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.logo-loader-screen { gap: 20px; }
+.logo-coin {
+  position: relative;
+  perspective: 600px;
+}
+.logo-coin-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  animation: logo-flip 1.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  filter: drop-shadow(0 6px 14px rgba(19, 43, 82, 0.22));
+}
+.logo-coin-face svg { display: block; width: 100%; height: 100%; }
+.logo-coin-back { animation-name: logo-flip-back; }
+@keyframes logo-flip {
+  from { transform: rotateY(0deg); }
+  to   { transform: rotateY(360deg); }
+}
+@keyframes logo-flip-back {
+  from { transform: rotateY(180deg); }
+  to   { transform: rotateY(540deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .logo-coin-face { animation: logo-pulse 1.6s ease-in-out infinite; }
+  .logo-coin-back { display: none; }
+  @keyframes logo-pulse { 50% { opacity: 0.55; } }
+}
