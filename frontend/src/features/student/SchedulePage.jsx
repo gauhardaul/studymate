@@ -87,7 +87,7 @@ export function SchedulePage({ sduData, sduLoading, sduStatus, onConnect, onRetr
 
       {viewMode === 'day' ? (
         <>
-          <div className="day-tabs" role="tablist" aria-label="Day of week">
+          <div className="day-strip" role="tablist" aria-label="Day of week">
             {days.map(d => (
               <button
                 key={d}
@@ -103,92 +103,100 @@ export function SchedulePage({ sduData, sduLoading, sduStatus, onConnect, onRetr
             ))}
           </div>
 
-          <article className="card card-flush">
-            <header className="group-head">
+          <section className="section-open">
+            <header className="section-head">
               <h2>{DAY_NAMES[day]}{day === today ? ' · Today' : ''}</h2>
-              <span>{countLabel(blocks.length)}</span>
+              <span className="section-head-meta">{countLabel(blocks.length)}</span>
             </header>
-            {blocks.length ? (
-              <ol className="timeline">
-                {blocks.map((s, idx) => {
-                  const isNext = s._parts.includes(nextInfo?.course)
-                  return (
-                    <li key={idx} className={`timeline-row ${isNext ? 'is-next' : ''}`}>
-                      <div className="timeline-time">
-                        <b>{s._start || 'TBD'}</b>
-                        {s._end && <span>{s._end}</span>}
-                      </div>
-                      <div className="timeline-body">
-                        <h3>
-                          {courseTitle(s.course_name, s.course_code)}
-                          {isNext && <span className="tag tag-accent">Next</span>}
-                          {s.is_online && <span className="tag">Online</span>}
-                        </h3>
-                        <p>
-                          {classLocation(s)} · {lessonType(s.lesson_type)}
-                          {s._parts.length > 1 ? ` · ${s._parts.length} periods` : ''}
-                          {s.teacher ? ` · ${teacherName(s.teacher)}` : ''}
-                        </p>
-                      </div>
-                      <code className="course-code">{s.course_code}</code>
-                    </li>
-                  )
-                })}
-              </ol>
-            ) : (
-              <EmptyState icon={<Icons.Calendar size={20} />} title={`No classes on ${DAY_NAMES[day]}`} text="Enjoy the free time." />
-            )}
-          </article>
+            <div className="sheet">
+              {blocks.length ? (
+                <ol className="timeline">
+                  {blocks.map((s, idx) => {
+                    const isNext = s._parts.includes(nextInfo?.course)
+                    return (
+                      <li key={idx} className={`timeline-row ${isNext ? 'is-next' : ''}`}>
+                        <div className="timeline-time">
+                          <b>{s._start || 'TBD'}</b>
+                          {s._end && <span>{s._end}</span>}
+                        </div>
+                        <div className="timeline-spine" aria-hidden="true">
+                          <span className="timeline-node" />
+                        </div>
+                        <div className="timeline-body">
+                          <h3>
+                            {courseTitle(s.course_name, s.course_code)}
+                            {isNext && <span className="tag tag-accent">Next</span>}
+                            {s.is_online && <span className="tag">Online</span>}
+                          </h3>
+                          <p>
+                            {classLocation(s)} · {lessonType(s.lesson_type)}
+                            {s._parts.length > 1 ? ` · ${s._parts.length} periods` : ''}
+                            {s.teacher ? ` · ${teacherName(s.teacher)}` : ''}
+                          </p>
+                        </div>
+                        <code className="course-code">{s.course_code}</code>
+                      </li>
+                    )
+                  })}
+                </ol>
+              ) : (
+                <EmptyState icon={<Icons.Calendar size={20} />} title={`No classes on ${DAY_NAMES[day]}`} text="Enjoy the free time." />
+              )}
+            </div>
+          </section>
         </>
       ) : (
-        <section className="week-grid" aria-label="Weekly class timetable">
+        <section className={`week-board ${days.length === 7 ? 'week-board-7' : ''}`} aria-label="Weekly class timetable">
           {days.map(d => {
             const dayBlocks = blocksByDay[d] || []
             return (
-              <article key={d} className="card week-day-card">
+              <div key={d} className="week-col">
                 <header className={`week-day-head ${d === today ? 'is-today' : ''}`}>
-                  <span>{DAY_NAMES[d]}{d === today ? ' (Today)' : ''}</span>
-                  <span className="muted" style={{ fontWeight: 500, fontSize: 12 }}>{countLabel(dayBlocks.length)}</span>
+                  <span>{DAY_SHORT[d]}{d === today ? ' · Today' : ''}</span>
+                  <span className="muted tabular" style={{ fontWeight: 500, fontSize: 11.5 }}>{dayBlocks.length || '—'}</span>
                 </header>
                 {dayBlocks.length ? (
                   <ul className="week-day-list">
                     {dayBlocks.map((s, idx) => (
                       <li key={idx} className="week-day-item">
                         <b>{courseTitle(s.course_name, s.course_code)}</b>
-                        <span>{s._start || 'TBD'}{s._end ? ` – ${s._end}` : ''} · {classLocation(s)}</span>
+                        <span>{s._start || 'TBD'}{s._end ? `–${s._end}` : ''} · {classLocation(s)}</span>
                         <span>{lessonType(s.lesson_type)}{s.teacher ? ` · ${teacherName(s.teacher)}` : ''}</span>
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="muted" style={{ padding: '16px', fontSize: 13 }}>Free day</p>
+                  <p className="week-day-free">Free</p>
                 )}
-              </article>
+              </div>
             )
           })}
         </section>
       )}
 
       {unscheduled.length > 0 && (
-        <article className="card card-flush">
-          <header className="group-head"><h2>Day not set by SDU</h2></header>
-          <ol className="timeline">
-            {unscheduled.map((s, idx) => (
-              <li key={idx} className="timeline-row">
-                <div className="timeline-time"><b>{classTimes(s)[0] || 'TBD'}</b></div>
-                <div className="timeline-body">
-                  <h3>{courseTitle(s.course_name, s.course_code)}</h3>
-                  <p>
-                    {classLocation(s)}
-                    {s.lesson_type ? ` · ${lessonType(s.lesson_type)}` : ''}
-                    {s.teacher ? ` · ${teacherName(s.teacher)}` : ''}
-                  </p>
-                </div>
-                <code className="course-code">{s.course_code}</code>
-              </li>
-            ))}
-          </ol>
-        </article>
+        <section className="section-open">
+          <header className="section-head"><h2>Day not set by SDU</h2></header>
+          <div className="sheet">
+            <ol className="timeline">
+              {unscheduled.map((s, idx) => (
+                <li key={idx} className="timeline-row">
+                  <div className="timeline-time"><b>{classTimes(s)[0] || 'TBD'}</b></div>
+                  <div className="timeline-spine" aria-hidden="true"><span className="timeline-node" /></div>
+                  <div className="timeline-body">
+                    <h3>{courseTitle(s.course_name, s.course_code)}</h3>
+                    <p>
+                      {classLocation(s)}
+                      {s.lesson_type ? ` · ${lessonType(s.lesson_type)}` : ''}
+                      {s.teacher ? ` · ${teacherName(s.teacher)}` : ''}
+                    </p>
+                  </div>
+                  <code className="course-code">{s.course_code}</code>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
       )}
     </div>
   )

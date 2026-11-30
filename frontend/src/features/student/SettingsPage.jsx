@@ -184,39 +184,33 @@ export function SettingsPage({
       )}
 
       {section === 'security' && (
-        <div className="page" style={{ gap: 16 }}>
-          <article className="card">
-            <header className="card-head"><h2>Sign-in security</h2></header>
-            <div className="connection-card" style={{ borderTop: 'none', paddingTop: 0, paddingBottom: 0 }}>
-              <div className="connection-meta">
-                <b>StudyMate password</b>
-                <p>Set or update a password so you can sign in with your Student ID or email.</p>
-              </div>
-              <button type="button" className="btn-ghost btn-sm" onClick={() => setShowPassword(true)}>
-                <Icons.Lock size={14} /> Set or change password
-              </button>
+        <article className="card">
+          <div className="connection-card" style={{ borderTop: 'none', paddingTop: 0 }}>
+            <div className="connection-meta">
+              <b>StudyMate password</b>
+              <p>Set or update a password so you can sign in with your Student ID or email.</p>
             </div>
-          </article>
+            <button type="button" className="btn-ghost btn-sm" onClick={() => setShowPassword(true)}>
+              <Icons.Lock size={14} /> Set or change password
+            </button>
+          </div>
 
-          <article className="card">
-            <header className="card-head"><h2>Appearance</h2></header>
-            <div className="connection-card" style={{ borderTop: 'none', paddingTop: 0, paddingBottom: 0 }}>
-              <div className="connection-meta">
-                <b>Theme</b>
-                <p>Choose a light or dark workspace appearance.</p>
-              </div>
-              <Segmented
-                label="Color theme"
-                value={theme}
-                onChange={setTheme}
-                options={[
-                  { id: 'light', label: 'Light' },
-                  { id: 'dark', label: 'Dark' },
-                ]}
-              />
+          <div className="connection-card" style={{ paddingBottom: 0 }}>
+            <div className="connection-meta">
+              <b>Appearance</b>
+              <p>Choose a light or dark workspace appearance.</p>
             </div>
-          </article>
-        </div>
+            <Segmented
+              label="Color theme"
+              value={theme}
+              onChange={setTheme}
+              options={[
+                { id: 'light', label: 'Light' },
+                { id: 'dark', label: 'Dark' },
+              ]}
+            />
+          </div>
+        </article>
       )}
 
       {showPassword && (

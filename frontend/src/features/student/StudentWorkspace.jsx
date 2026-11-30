@@ -199,6 +199,8 @@ export function StudentWorkspace({ token, user, logout, onUpdateUser, theme, tog
         }}
         title={title}
         subtitle={subtitle}
+        crumbLabel={tab === 'overview' ? 'Overview' : title}
+        hidePageHeader={tab === 'overview' && connected}
         toast={toast}
         sidebarFooter={sidebarFooter}
         mobileDrawerFooter={mobileDrawerFooter}
@@ -224,6 +226,7 @@ export function StudentWorkspace({ token, user, logout, onUpdateUser, theme, tog
       >
         {tab === 'overview' && (
           <OverviewPage
+            firstName={firstName}
             sduData={sduData}
             sduLoading={sduLoading}
             sduStatus={sduStatus}

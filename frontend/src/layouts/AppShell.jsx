@@ -12,6 +12,8 @@ export function AppShell({
   badges = {},
   title,
   subtitle,
+  crumbLabel,
+  hidePageHeader = false,
   topbarActions,
   sidebarFooter,
   mobileDrawerFooter,
@@ -102,15 +104,31 @@ export function AppShell({
 
       <div className="main">
         <header className="topbar">
-          <div className="topbar-title">
-            <h1>{title}</h1>
-            {subtitle && <p>{subtitle}</p>}
+          <div className="topbar-inner">
+            <div className="topbar-crumb">
+              <div className="topbar-crumb-brand">
+                <Brand subtitle={roleLabel} />
+              </div>
+              <span className="topbar-crumb-root">{roleLabel}</span>
+              <span className="topbar-crumb-sep" aria-hidden="true">/</span>
+              <span className="topbar-crumb-current">{crumbLabel || title}</span>
+            </div>
+            <div className="topbar-actions">{topbarActions}</div>
           </div>
-          <div className="topbar-actions">{topbarActions}</div>
         </header>
 
         <main id="main-content" className="content" tabIndex={-1}>
-          {children}
+          <div className="content-inner">
+            {!hidePageHeader && (
+              <header className="page-header">
+                <div className="page-header-copy">
+                  <h1>{title}</h1>
+                  {subtitle && <p>{subtitle}</p>}
+                </div>
+              </header>
+            )}
+            {children}
+          </div>
         </main>
       </div>
 

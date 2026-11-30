@@ -8,15 +8,16 @@ import {
   absenceOf, absenceTone, attendanceStanding, attendanceTitle,
   calcOverallAttendance, gpaStanding, isFailed, isInProgress, latestSemester,
 } from '../../utils/academics.js'
-import { DAY_SHORT, courseTitle, dueLabel, lessonType, stripTeacher } from '../../utils/format.js'
+import { DAY_SHORT, courseTitle, dueLabel, fmtDate, lessonType, stripTeacher, timeOfDay } from '../../utils/format.js'
 import { Icons } from '../../components/ui/Icons.jsx'
-import { EmptyState, Metric, ProgressBar, SemesterPicker, SkeletonDashboard, Status } from '../../components/ui/Primitives.jsx'
+import { EmptyState, KpiBand, KpiCell, ProgressBar, SemesterPicker, SkeletonDashboard, Status } from '../../components/ui/Primitives.jsx'
 import { SduOnboardCard } from '../auth/SduOnboardCard.jsx'
 
-/* Overview — Primary goal: "How am I doing academically, what is next, and what requires my attention?"
-   Shows strictly essential info: max 3 KPI metrics, next scheduled class + top 3 deadlines, and prioritized warnings. */
+/* Overview V2 — SDU Campus Architectural Hero + Weighted Academic Summary Band
+   + Asymmetric Open Editorial Workspace (Schedule/Deadlines left, Attention + Quick Jump right). */
 
 export function OverviewPage({
+  firstName = '',
   sduData,
   sduLoading,
   sduStatus,
@@ -84,7 +85,7 @@ export function OverviewPage({
   const overdueDeadlines = deadlines.data?.overdue || []
   const moodleIssue = deadlines.data?.moodle_connected && !deadlines.data?.available
 
-  /* Prioritized warnings — concise, actionable, linking directly to the owning destination */
+  /* Prioritized academic warnings */
   const attention = [
     ...overdueDeadlines.map(d => ({
       tone: 'danger',
@@ -126,9 +127,50 @@ export function OverviewPage({
       .map(r => ({ tone: 'accent', title: r.course, text: r.action, tab: 'insights' })),
   ].slice(0, 5)
 
+  const programLine = [
+    sduData.profile?.program,
+    selected ? `Semester ${selected}` : null,
+    semCourses.length ? `${semCourses.length} ${semCourses.length === 1 ? 'course' : 'courses'}` : null,
+  ].filter(Boolean).join(' · ')
+
   return (
     <div className="page page-fade">
-      {/* Critical integration warning surfaces only when broken */}
+      {/* 1. SDU Campus Welcome Hero — integrates identity, greeting & term controls */}
+      <section className="campus-hero" aria-label="Welcome banner">
+        <div className="campus-hero-bg" aria-hidden="true" />
+        <div className="campus-hero-inner">
+          <div className="campus-hero-top">
+            <div className="campus-hero-copy">
+              <span className="campus-hero-eyebrow">{fmtDate()} · SDU University</span>
+              <h1 className="campus-hero-title">Good {timeOfDay()}{firstName ? `, ${firstName}` : ''}</h1>
+              {programLine && <p className="campus-hero-sub">{programLine}</p>}
+            </div>
+          </div>
+
+          <div className="campus-hero-bar">
+            <div className="campus-hero-actions">
+              {semesters.length > 1 && (
+                <SemesterPicker
+                  value={selected}
+                  onChange={v => setSemester(Number(v))}
+                  options={[...semesters].reverse().map(n => ({
+                    value: n,
+                    label: `Semester ${n}`,
+                    hint: n === currentSemester ? 'current' : null,
+                  }))}
+                />
+              )}
+              {semCourses.length > 0 && (
+                <button type="button" className="hero-chip" onClick={() => onOpenCourses(selected)}>
+                  <span>View {semCourses.length} {semCourses.length === 1 ? 'course' : 'courses'}</span>
+                  <Icons.ArrowRight size={14} />
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
       {moodleIssue && (
         <div className="alert-box alert-warning" role="status">
           <Icons.AlertTriangle size={16} />
@@ -137,69 +179,53 @@ export function OverviewPage({
         </div>
       )}
 
-      {/* 1. Primary Academic Standing (strictly 3 headline metrics) */}
-      <section className="overview-stats" aria-label="Academic standing">
-        {semesters.length > 1 && (
-          <div className="stats-head">
-            <SemesterPicker
-              value={selected}
-              onChange={v => setSemester(Number(v))}
-              options={[...semesters].reverse().map(n => ({
-                value: n,
-                label: `Semester ${n}`,
-                hint: n === currentSemester ? 'current' : null,
-              }))}
-            />
-            <button type="button" className="link-btn" onClick={() => onOpenCourses(selected)}>
-              View {semCourses.length} {semCourses.length === 1 ? 'course' : 'courses'} <Icons.ArrowRight size={14} />
-            </button>
-          </div>
-        )}
-
-        <div className="metric-grid">
-          <Metric
-            label={showCumulative ? 'Cumulative GPA' : `Semester ${selected} GPA`}
-            value={gpa != null ? gpa.toFixed(2) : '—'}
-            unit="/ 4.00"
-            foot={
-              <Status tone={standing.tone}>
-                {showCumulative
-                  ? standing.label
-                  : `Cumulative ${cumulativeGpa != null ? cumulativeGpa.toFixed(2) : '—'}`}
+      {/* 2. Unified Horizontal Academic Summary Band (asymmetric hierarchy, no 3-card soup) */}
+      <KpiBand weighted label="Academic standing">
+        <KpiCell
+          lead
+          tone={standing.tone === 'neutral' ? undefined : standing.tone}
+          label={showCumulative ? 'Cumulative GPA' : `Semester ${selected} GPA`}
+          value={gpa != null ? gpa.toFixed(2) : '—'}
+          unit="/ 4.00"
+          foot={
+            <Status tone={standing.tone}>
+              {showCumulative
+                ? standing.label
+                : `Cumulative ${cumulativeGpa != null ? cumulativeGpa.toFixed(2) : '—'}`}
+            </Status>
+          }
+        />
+        <KpiCell
+          label="Attendance"
+          value={shownAttendance.length ? `${attendance}%` : '—'}
+          foot={
+            isCurrent || shownAttendance.length ? (
+              <Status tone={shownAttendance.length ? attStanding.tone : 'neutral'}>
+                {shownAttendance.length ? attStanding.label : 'No data yet'}
               </Status>
-            }
-          />
-          <Metric
-            label="Attendance"
-            value={shownAttendance.length ? `${attendance}%` : '—'}
-            foot={
-              isCurrent || shownAttendance.length ? (
-                <Status tone={shownAttendance.length ? attStanding.tone : 'neutral'}>
-                  {shownAttendance.length ? attStanding.label : 'No data yet'}
-                </Status>
-              ) : (
-                <span className="muted">{pastAttendanceNote}</span>
-              )
-            }
-          />
-          <Metric
-            label="Credits earned"
-            value={totalCredits}
-            unit={`/ ${DEGREE_CREDITS} ECTS`}
-            foot={
-              <>
-                <ProgressBar pct={Math.min(100, (totalCredits / DEGREE_CREDITS) * 100)} label="Degree credit progress" />
-                {!isCurrent && <span className="muted metric-note">{semCredits} ECTS in semester {selected}</span>}
-              </>
-            }
-          />
-        </div>
-      </section>
+            ) : (
+              <span className="muted">{pastAttendanceNote}</span>
+            )
+          }
+        />
+        <KpiCell
+          label="Credits earned"
+          value={totalCredits}
+          unit={`/ ${DEGREE_CREDITS} ECTS`}
+          foot={
+            <>
+              <ProgressBar pct={Math.min(100, (totalCredits / DEGREE_CREDITS) * 100)} label="Degree credit progress" />
+              {!isCurrent && <span className="muted metric-note">{semCredits} ECTS in semester {selected}</span>}
+            </>
+          }
+        />
+      </KpiBand>
 
-      {/* 2. Next Activity + Prioritized Academic Attention */}
-      <section className="split-even split-stretch">
-        <article className="card card-fill">
-          <header className="card-head">
+      {/* 3. Open Asymmetric Editorial Workspace */}
+      <section className="split-wide">
+        {/* Left: Open Daily Schedule & Deadlines Feed */}
+        <div className="section-open">
+          <header className="section-head">
             <h2>Coming up</h2>
             <button type="button" className="link-btn" onClick={() => setTab('schedule')}>
               Full schedule <Icons.ArrowRight size={14} />
@@ -207,15 +233,16 @@ export function OverviewPage({
           </header>
 
           {nextCourse ? (
-            <div className="up-next">
-              <div className="up-next-time">
+            <div className="overview-next-strip">
+              <div className="overview-next-time">
                 <span>{nextInfo.isToday ? 'Today' : DAY_SHORT[getDayOrder(nextCourse)] || 'Next'}</span>
                 <b>{classTimes(nextCourse)[0] || '—'}</b>
               </div>
               <div className="course-main">
                 <b>{courseTitle(nextCourse.course_name, nextCourse.course_code)}</b>
-                <span>{[nextCourse.course_code, classLocation(nextCourse), lessonType(nextCourse.lesson_type)].filter(Boolean).join(' · ')}</span>
+                <span>{[classLocation(nextCourse), lessonType(nextCourse.lesson_type)].filter(Boolean).join(' · ')}</span>
               </div>
+              {nextCourse.course_code && <code className="course-code">{nextCourse.course_code}</code>}
             </div>
           ) : (
             <p className="muted up-empty">
@@ -225,95 +252,101 @@ export function OverviewPage({
             </p>
           )}
 
-          <div className="up-section">
-            <div className="up-head">
-              <span className="up-label">Upcoming deadlines</span>
-              <button type="button" className="link-btn" onClick={() => setTab('tasks')}>
-                Tasks & Deadlines <Icons.ArrowRight size={14} />
-              </button>
-            </div>
-
-            {deadlines.err || (deadlines.data && !deadlines.data.available) ? (
-              <p className="muted up-empty">
-                {deadlines.err || (deadlines.data?.moodle_connected ? deadlines.data.reason : 'Moodle is not connected.')}{' '}
-                <button type="button" className="link-btn" onClick={onOpenMoodle}>
-                  {deadlines.data?.moodle_connected ? 'Reconnect' : 'Connect Moodle'}
-                </button>
-              </p>
-            ) : !deadlines.data ? (
-              <div className="skeleton" style={{ height: 40, marginTop: 8 }} />
-            ) : !upcomingDeadlines.length ? (
-              <p className="muted up-empty">Nothing due in the next 7 days.</p>
-            ) : (
-              <ul className="deadline-list">
-                {upcomingDeadlines.map(d => (
-                  <li key={d.id} className="deadline">
-                    <span className="deadline-dot" />
-                    <div className="course-main">
-                      <b>{d.title}</b>
-                      <span>{d.course ? stripTeacher(d.course) : d.type}</span>
-                    </div>
-                    <span className="deadline-when">{dueLabel(d.due_at)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-
-            {overdueDeadlines.length > 0 && (
-              <p className="up-overdue">
-                <button type="button" className="link-btn" onClick={() => setTab('tasks')}>
-                  <Status tone="danger">{overdueDeadlines.length} overdue, not submitted</Status>
-                </button>
-              </p>
-            )}
+          <div className="overview-subhead">
+            <span className="overview-eyebrow">Upcoming deadlines</span>
+            <button type="button" className="link-btn" onClick={() => setTab('tasks')}>
+              Tasks & Deadlines <Icons.ArrowRight size={14} />
+            </button>
           </div>
-        </article>
 
-        <article className="card card-fill">
-          <header className="card-head">
-            <h2>Needs attention</h2>
-            {attention.length > 0 && <span className="count-pill">{attention.length}</span>}
-          </header>
-
-          {attention.length ? (
-            <ul className="attention-list">
-              {attention.map((item, i) => (
-                <li key={i}>
-                  <button type="button" className="attention-item" onClick={() => setTab(item.tab)}>
-                    <span className={`dot dot-${item.tone}`} />
-                    <span className="attention-text">
-                      <b>{item.title}</b>
-                      <span>{item.text}</span>
-                    </span>
-                    <Icons.ChevronRight size={16} />
-                  </button>
+          {deadlines.err || (deadlines.data && !deadlines.data.available) ? (
+            <p className="muted up-empty">
+              {deadlines.err || (deadlines.data?.moodle_connected ? deadlines.data.reason : 'Moodle is not connected.')}{' '}
+              <button type="button" className="link-btn" onClick={onOpenMoodle}>
+                {deadlines.data?.moodle_connected ? 'Reconnect' : 'Connect Moodle'}
+              </button>
+            </p>
+          ) : !deadlines.data ? (
+            <div className="skeleton" style={{ height: 48, marginTop: 8 }} />
+          ) : !upcomingDeadlines.length ? (
+            <p className="muted up-empty">Nothing due in the next 7 days.</p>
+          ) : (
+            <ul className="deadline-list">
+              {upcomingDeadlines.map(d => (
+                <li key={d.id} className="deadline">
+                  <span className="deadline-dot" />
+                  <div className="course-main">
+                    <b>{d.title}</b>
+                    <span>{d.course ? stripTeacher(d.course) : d.type}</span>
+                  </div>
+                  <span className="deadline-when">{dueLabel(d.due_at)}</span>
                 </li>
               ))}
             </ul>
-          ) : (
-            <EmptyState
-              icon={<Icons.CheckCircle size={20} />}
-              title="All clear"
-              text="No absence, grade, or deadline warnings right now."
-            />
           )}
-        </article>
-      </section>
 
-      {/* 3. Contextual Quick Actions — quiet shortcuts to dedicated tools */}
-      <section className="quick-actions-row" aria-label="Quick actions">
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setTab('risk')}>
-          <Icons.Shield size={15} /> Academic Risk
-        </button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setTab('what-if')}>
-          <Icons.Sliders size={15} /> What-if Planner
-        </button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setTab('focus')}>
-          <Icons.Clock size={15} /> Start Focus Session
-        </button>
-        <button type="button" className="btn-ghost btn-sm" onClick={() => setTab('reports')}>
-          <Icons.FileText size={15} /> Progress Reports
-        </button>
+          {overdueDeadlines.length > 0 && (
+            <p className="up-overdue">
+              <button type="button" className="link-btn" onClick={() => setTab('tasks')}>
+                <Status tone="danger">{overdueDeadlines.length} overdue, not submitted</Status>
+              </button>
+            </p>
+          )}
+        </div>
+
+        {/* Right: Tight-Wrapped Attention Rail + Organized Quick Tools */}
+        <aside className="overview-rail" aria-label="Attention and tools">
+          <div className="rail-panel">
+            <header className="section-head" style={{ marginBottom: 6 }}>
+              <h2>Needs attention</h2>
+              {attention.length > 0 && <span className="count-pill">{attention.length}</span>}
+            </header>
+
+            {attention.length ? (
+              <ul className="attention-list">
+                {attention.map((item, i) => (
+                  <li key={i}>
+                    <button type="button" className={`attention-item tone-bar-${item.tone}`} onClick={() => setTab(item.tab)}>
+                      <span className="attention-text">
+                        <b>{item.title}</b>
+                        <span>{item.text}</span>
+                      </span>
+                      <Icons.ChevronRight size={15} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EmptyState
+                icon={<Icons.CheckCircle size={18} />}
+                title="All clear"
+                text="No absence, grade, or deadline warnings right now."
+              />
+            )}
+          </div>
+
+          <div className="section-open">
+            <span className="overview-eyebrow" style={{ marginBottom: 8 }}>Quick tools</span>
+            <nav className="quick-index" aria-label="Quick tools">
+              <button type="button" className="quick-index-item" onClick={() => setTab('risk')}>
+                <Icons.Shield size={16} />
+                <span>Academic Risk</span>
+              </button>
+              <button type="button" className="quick-index-item" onClick={() => setTab('what-if')}>
+                <Icons.Sliders size={16} />
+                <span>What-if Planner</span>
+              </button>
+              <button type="button" className="quick-index-item" onClick={() => setTab('focus')}>
+                <Icons.Clock size={16} />
+                <span>Focus Timer</span>
+              </button>
+              <button type="button" className="quick-index-item" onClick={() => setTab('reports')}>
+                <Icons.FileText size={16} />
+                <span>Progress Reports</span>
+              </button>
+            </nav>
+          </div>
+        </aside>
       </section>
     </div>
   )

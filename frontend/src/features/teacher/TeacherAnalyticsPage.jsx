@@ -1,6 +1,6 @@
 import React from 'react'
 import { CartesianGrid, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
-import { EmptyState, Metric, ProgressBar } from '../../components/ui/Primitives.jsx'
+import { EmptyState, KpiBand, KpiCell, ProgressBar } from '../../components/ui/Primitives.jsx'
 import { Icons } from '../../components/ui/Icons.jsx'
 
 function ScatterTooltip({ active, payload }) {
@@ -33,25 +33,26 @@ export function TeacherAnalyticsPage({ students, analytics }) {
 
   return (
     <div className="page page-fade">
-      <section className="metric-grid" aria-label="Cohort analytics metrics">
-        <Metric
+      <KpiBand weighted compact label="Cohort analytics metrics">
+        <KpiCell
+          lead
           label="Attendance–grade correlation"
           value={analytics?.correlation != null ? `r = ${analytics.correlation}` : '—'}
           foot={<span className="muted">Pearson correlation across scoped students</span>}
         />
-        <Metric
+        <KpiCell
           label="Cohort avg. attendance"
           value={avgAtt === '—' ? '—' : `${avgAtt}%`}
           foot={<span className="muted">{attStudents.length} students with attendance data</span>}
         />
-        <Metric
+        <KpiCell
           label="Cohort avg. grade"
           value={avgGrade === '—' ? '—' : `${avgGrade}%`}
           foot={<span className="muted">{points.length} students with graded coursework</span>}
         />
-      </section>
+      </KpiBand>
 
-      <section className="split">
+      <section className="split-wide">
         <article className="card">
           <header className="card-head">
             <div>
@@ -105,10 +106,10 @@ export function TeacherAnalyticsPage({ students, analytics }) {
           {analytics?.note && <p className="footnote">{analytics.note}</p>}
         </article>
 
-        <article className="card">
-          <header className="card-head">
+        <aside className="rail-panel">
+          <header className="section-head" style={{ marginBottom: 14 }}>
             <h2>Attendance distribution</h2>
-            <span className="muted tabular">{attStudents.length} students</span>
+            <span className="section-head-meta tabular">{attStudents.length} students</span>
           </header>
 
           <div className="form-stack">
@@ -125,10 +126,10 @@ export function TeacherAnalyticsPage({ students, analytics }) {
               )
             })}
           </div>
-          <p className="footnote">
+          <p className="footnote" style={{ marginTop: 16 }}>
             Attendance below 70% places SDU students in the FX risk zone for affected courses.
           </p>
-        </article>
+        </aside>
       </section>
     </div>
   )

@@ -192,7 +192,7 @@ function GpaTrendCard({ groups }) {
               <XAxis dataKey="name" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
               <YAxis domain={[0, 4]} ticks={[0, 1, 2, 3, 4]} stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
               <Tooltip content={<CustomChartTooltip />} />
-              <Line type="monotone" dataKey="gpa" stroke="var(--accent)" strokeWidth={2.5} dot={{ r: 4, fill: 'var(--accent)' }} activeDot={{ r: 6 }} />
+              <Line type="monotone" dataKey="gpa" stroke="var(--accent)" strokeWidth={2.5} dot={{ r: 4, fill: 'var(--accent)' }} activeDot={{ r: 6 }} isAnimationActive={false} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -390,8 +390,8 @@ export function GradesPage({ sduData, sduLoading, sduStatus, onConnect, token, u
 
   return (
     <div className="page page-fade">
-      <section className="card summary-strip" aria-label="Transcript summary">
-        <div>
+      <section className="summary-strip" aria-label="Transcript summary">
+        <div className="kpi-cell-lead">
           <span>Cumulative GPA</span>
           <b>{gpa != null ? gpa.toFixed(2) : '—'}<small>/ 4.00</small></b>
         </div>
@@ -442,64 +442,66 @@ export function GradesPage({ sduData, sduLoading, sduStatus, onConnect, token, u
 
       <div role="tabpanel">
       {view === 'history' ? (
-        <div className="page" style={{ gap: 20 }}>
+        <div className="split-wide">
           <GpaTrendCard groups={groups} />
           <DegreeProgressCard transcript={transcript} />
         </div>
       ) : view === 'forecasts' ? (
         <ForecastSection token={token} onOpenWhatIf={onOpenWhatIf} />
       ) : !visible.length ? (
-        <article className="card">
+        <div className="sheet">
           <EmptyState icon={<Icons.Book size={20} />} title="No courses yet" text="Your transcript will appear after the first SDU sync." />
-        </article>
+        </div>
       ) : (
-        <div className="page" style={{ gap: 20 }}>
+        <div className="page" style={{ gap: 22 }}>
         {visible.map(g => (
-          <article key={g.key} className="card card-flush">
-            <header className="group-head">
+          <section key={g.key} className="section-open">
+            <header className="section-head">
               <h2>{g.name.replace('Sem', 'Semester')}</h2>
-              <span className="tabular">{g.gpa != null ? `GPA ${g.gpa.toFixed(2)} · ` : ''}{g.credits} ECTS · Select a course for breakdown & notes</span>
+              <span className="section-head-meta tabular">{g.gpa != null ? `GPA ${g.gpa.toFixed(2)} · ` : ''}{g.credits} ECTS · Select a course for breakdown & notes</span>
             </header>
-            <ul className="course-list">
-              {orderByPins(g.courses, pins).map((c, idx) => {
-                const score = c.grade_percent ?? c.grade
-                const pinned = pins.includes(courseKey(c))
-                return (
-                  <li
-                    key={`${courseKey(c)}-${idx}`}
-                    className={`course-row course-row-pinnable course-row-clickable${pinned ? ' course-row-pinned' : ''}`}
-                    role="button"
-                    tabIndex={0}
-                    onClick={() => setBreakdownFor(c)}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
-                        setBreakdownFor(c)
-                      }
-                    }}
-                    title="View grade breakdown and course notes"
-                  >
-                    <PinToggle pinned={pinned} courseName={c.course_name} onToggle={() => togglePinned(courseKey(c))} />
-                    <div className="course-main">
-                      <b>{courseTitle(c.course_name, c.course_code)}</b>
-                      <span>
-                        {c.course_code} · {ectsOf(c)} ECTS
-                        {isFailed(c) && <span className="tone-danger"> · Not passed</span>}
-                      </span>
-                    </div>
-                    {isInProgress(c) ? (
-                      <span className="grade grade-wide tint-neutral">In progress</span>
-                    ) : (
-                      <>
-                        <span className="course-score">{formatScore(score)}</span>
-                        <span className={`grade tint-${gradeTone(c.letter_grade)}`}>{c.letter_grade || '—'}</span>
-                      </>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          </article>
+            <div className="sheet">
+              <ul className="course-list">
+                {orderByPins(g.courses, pins).map((c, idx) => {
+                  const score = c.grade_percent ?? c.grade
+                  const pinned = pins.includes(courseKey(c))
+                  return (
+                    <li
+                      key={`${courseKey(c)}-${idx}`}
+                      className={`course-row course-row-pinnable course-row-clickable${pinned ? ' course-row-pinned' : ''}`}
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => setBreakdownFor(c)}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          setBreakdownFor(c)
+                        }
+                      }}
+                      title="View grade breakdown and course notes"
+                    >
+                      <PinToggle pinned={pinned} courseName={c.course_name} onToggle={() => togglePinned(courseKey(c))} />
+                      <div className="course-main">
+                        <b>{courseTitle(c.course_name, c.course_code)}</b>
+                        <span>
+                          {c.course_code} · {ectsOf(c)} ECTS
+                          {isFailed(c) && <span className="tone-danger"> · Not passed</span>}
+                        </span>
+                      </div>
+                      {isInProgress(c) ? (
+                        <span className="grade grade-wide tint-neutral">In progress</span>
+                      ) : (
+                        <>
+                          <span className="course-score">{formatScore(score)}</span>
+                          <span className={`grade tint-${gradeTone(c.letter_grade)}`}>{c.letter_grade || '—'}</span>
+                        </>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          </section>
         ))}
         </div>
       )}

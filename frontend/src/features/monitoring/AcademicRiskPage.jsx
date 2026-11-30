@@ -9,7 +9,7 @@ import {
   simulationView, skipLine, skippedHours,
 } from '../../monitoring.js'
 import { Icons } from '../../components/ui/Icons.jsx'
-import { EmptyState, Metric, PageLoader, Pill, Status, Tabs } from '../../components/ui/Primitives.jsx'
+import { EmptyState, KpiBand, KpiCell, PageLoader, Pill, Status, Tabs } from '../../components/ui/Primitives.jsx'
 import { SduOnboardCard } from '../auth/SduOnboardCard.jsx'
 
 function useOverview(api, token, version) {
@@ -345,10 +345,12 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
 
   return (
     <div className="page page-fade">
-      {/* Top 3 KPI summary: Risk level, Predicted GPA, Active warnings */}
+      {/* Unified Risk Verdict Band (no 3 disconnected cards) */}
       {risk ? (
-        <section className="metric-grid" aria-label="Current risk status">
-          <Metric
+        <KpiBand weighted compact label="Current risk status">
+          <KpiCell
+            lead
+            tone={riskTone(risk.risk_percent)}
             label="Estimated academic risk"
             value={`${risk.risk_percent}%`}
             valueClassName={`tone-${riskTone(risk.risk_percent)}`}
@@ -358,13 +360,13 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
               </Pill>
             }
           />
-          <Metric
+          <KpiCell
             label="Estimated GPA"
             value={risk.predicted_gpa.toFixed(2)}
             unit="/ 4.00"
-            foot={<span className="muted">Statistical estimate, not a guaranteed outcome</span>}
+            foot={<span className="muted">Statistical estimate, not guaranteed</span>}
           />
-          <Metric
+          <KpiCell
             label="Active risk alerts"
             value={alerts.length}
             foot={
@@ -373,16 +375,16 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
               </Status>
             }
           />
-        </section>
+        </KpiBand>
       ) : (
-        <article className="card">
+        <div className="sheet">
           <EmptyState
             icon={<Icons.Shield size={20} />}
             title="Insufficient synced data for risk estimate"
             text="Sync your SDU attendance and grades so StudyMate can compute explainable risk factors."
             action={<button type="button" className="btn-primary btn-sm" onClick={sync} disabled={syncing}>{syncing ? 'Syncing…' : 'Sync with SDU'}</button>}
           />
-        </article>
+        </div>
       )}
 
       {/* Progressive disclosure tabs */}
@@ -411,16 +413,16 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
       </div>
 
       {section === 'overview' && (
-        <section className="split" role="tabpanel">
-          <article className="card">
-            <header className="card-head">
+        <section className="split-wide" role="tabpanel">
+          <div className="section-open">
+            <header className="section-head">
               <h2>Main contributing factors</h2>
-              {risk?.explainer && <span className="muted">Explainer: {risk.explainer.toUpperCase()}</span>}
+              {risk?.explainer && <span className="section-head-meta">Explainer: {risk.explainer.toUpperCase()}</span>}
             </header>
 
             {risk ? (
               <>
-                {risk.summary && <p className="mon-summary" style={{ marginTop: 0 }}>{risk.summary}</p>}
+                {risk.summary && <p className="mon-summary">{risk.summary}</p>}
 
                 {risk.reasons?.length > 0 && (
                   <>
@@ -452,17 +454,17 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
                   </>
                 )}
 
-                <p className="footnote">
+                <p className="footnote" style={{ marginTop: 18 }}>
                   Factor weights indicate how many percentage points each signal adds to (red) or subtracts from (green) your estimated risk. Model outputs are advisory estimates, not guaranteed outcomes.
                 </p>
               </>
             ) : (
               <p className="muted" style={{ fontSize: 13.5 }}>No risk explanation available until academic records are synced.</p>
             )}
-          </article>
+          </div>
 
-          <article className="card">
-            <header className="card-head">
+          <aside className="rail-panel">
+            <header className="section-head" style={{ marginBottom: 10 }}>
               <h2>Recommended next steps</h2>
               <button type="button" className="btn-ghost btn-sm" onClick={sendEmail} disabled={emailState.busy}>
                 <Icons.Mail size={14} /> {emailState.busy ? 'Sending…' : 'Email summary'}
@@ -494,7 +496,7 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
                 text="Your attendance and grades currently look stable."
               />
             )}
-          </article>
+          </aside>
         </section>
       )}
 
@@ -532,7 +534,7 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
                     <XAxis dataKey="i" stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} />
                     <YAxis domain={[0, 100]} stroke="var(--text-muted)" fontSize={12} tickLine={false} axisLine={false} unit="%" />
                     <Tooltip formatter={v => [`${v}%`, 'Estimated risk']} labelFormatter={n => `Sync #${n}`} />
-                    <Line type="monotone" dataKey="risk" stroke="var(--accent)" strokeWidth={2.5} dot={{ r: 3 }} />
+                    <Line type="monotone" dataKey="risk" stroke="var(--accent)" strokeWidth={2.5} dot={{ r: 3 }} isAnimationActive={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>

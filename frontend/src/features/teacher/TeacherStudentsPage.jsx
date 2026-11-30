@@ -98,57 +98,110 @@ export function TeacherStudentsPage({ students, aiMap, pmsConnected, syncingPms,
         </div>
       </div>
 
-      <article className="card card-flush">
-        <header className="group-head">
+      <section className="section-open">
+        <header className="section-head">
           <h2>Student roster</h2>
-          <span>{filtered.length} shown · Select a student to open profile & interventions</span>
+          <span className="section-head-meta">{filtered.length} shown · Select a student to open profile & interventions</span>
         </header>
 
-        {filtered.length ? (
-          <>
-            <div className="table-wrap teacher-table-desktop">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Student</th>
-                    <th>Cohort</th>
-                    <th>Attendance</th>
-                    <th>Risk status</th>
-                    <th className="col-num">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map(s => {
-                    const attTone = s.attendance == null ? 'neutral' : s.attendance < 70 ? 'danger' : s.attendance < 85 ? 'warning' : 'success'
-                    const ai = aiMap[s.id]
-                    return (
-                      <tr
-                        key={s.id}
-                        className="row-clickable"
+        <div className="sheet">
+          {filtered.length ? (
+            <>
+              <div className="table-wrap teacher-table-desktop">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Student</th>
+                      <th>Cohort</th>
+                      <th>Attendance</th>
+                      <th>Risk status</th>
+                      <th className="col-num">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map(s => {
+                      const attTone = s.attendance == null ? 'neutral' : s.attendance < 70 ? 'danger' : s.attendance < 85 ? 'warning' : 'success'
+                      const ai = aiMap[s.id]
+                      return (
+                        <tr
+                          key={s.id}
+                          className="row-clickable"
+                          onClick={() => onSelectStudent(s.id, 'overview')}
+                        >
+                          <td>
+                            <div className="student-cell">
+                              <span className="avatar avatar-sm">{initials(s.name)}</span>
+                              <div className="course-main">
+                                <b>{s.name}</b>
+                                <span>{s.id}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="text-sec">{s.cohort || '—'}</td>
+                          <td>
+                            {s.attendance != null ? (
+                              <div className="att-inline">
+                                <ProgressBar pct={s.attendance} tone={attTone === 'neutral' ? 'accent' : attTone} />
+                                <b className={`tabular tone-${attTone}`}>{s.attendance}%</b>
+                              </div>
+                            ) : (
+                              <span className="muted">—</span>
+                            )}
+                          </td>
+                          <td>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                              {s.risk_factors.length ? (
+                                <Status tone="danger">
+                                  {s.risk_factors[0].detail}
+                                  {s.risk_factors.length > 1 ? ` +${s.risk_factors.length - 1}` : ''}
+                                </Status>
+                              ) : (
+                                <Status tone="success">No risk signals</Status>
+                              )}
+                              {ai && <Pill tone={ai.risk_percent >= 50 ? 'danger' : ai.risk_percent >= 25 ? 'warning' : 'success'}>{ai.risk_percent}% AI</Pill>}
+                            </div>
+                          </td>
+                          <td className="col-num">
+                            <button
+                              type="button"
+                              className="link-btn"
+                              onClick={e => { e.stopPropagation(); onSelectStudent(s.id, 'overview') }}
+                            >
+                              View profile <Icons.ChevronRight size={14} />
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <ul className="student-list teacher-cards-mobile">
+                {filtered.map(s => {
+                  const attTone = s.attendance == null ? 'neutral' : s.attendance < 70 ? 'danger' : s.attendance < 85 ? 'warning' : 'success'
+                  const ai = aiMap[s.id]
+                  return (
+                    <li key={s.id}>
+                      <button
+                        type="button"
+                        className="teacher-mobile-card"
                         onClick={() => onSelectStudent(s.id, 'overview')}
                       >
-                        <td>
-                          <div className="student-cell">
+                        <div className="teacher-mobile-top">
+                          <span className="student-cell">
                             <span className="avatar avatar-sm">{initials(s.name)}</span>
-                            <div className="course-main">
+                            <span className="course-main">
                               <b>{s.name}</b>
-                              <span>{s.id}</span>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="text-sec">{s.cohort || '—'}</td>
-                        <td>
-                          {s.attendance != null ? (
-                            <div className="att-inline">
-                              <ProgressBar pct={s.attendance} tone={attTone === 'neutral' ? 'accent' : attTone} />
-                              <b className={`tabular tone-${attTone}`}>{s.attendance}%</b>
-                            </div>
-                          ) : (
-                            <span className="muted">—</span>
-                          )}
-                        </td>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                              <span>{s.id}{s.cohort ? ` · ${s.cohort}` : ''}</span>
+                            </span>
+                          </span>
+                          <span className={`att-value tone-${attTone}`}>
+                            {s.attendance != null ? `${s.attendance}%` : '—'}
+                          </span>
+                        </div>
+                        <div className="teacher-mobile-meta">
+                          <span>
                             {s.risk_factors.length ? (
                               <Status tone="danger">
                                 {s.risk_factors[0].detail}
@@ -157,76 +210,25 @@ export function TeacherStudentsPage({ students, aiMap, pmsConnected, syncingPms,
                             ) : (
                               <Status tone="success">No risk signals</Status>
                             )}
-                            {ai && <Pill tone={ai.risk_percent >= 50 ? 'danger' : ai.risk_percent >= 25 ? 'warning' : 'success'}>{ai.risk_percent}% AI</Pill>}
-                          </div>
-                        </td>
-                        <td className="col-num">
-                          <button
-                            type="button"
-                            className="link-btn"
-                            onClick={e => { e.stopPropagation(); onSelectStudent(s.id, 'overview') }}
-                          >
-                            View profile <Icons.ChevronRight size={14} />
-                          </button>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            <ul className="student-list teacher-cards-mobile">
-              {filtered.map(s => {
-                const attTone = s.attendance == null ? 'neutral' : s.attendance < 70 ? 'danger' : s.attendance < 85 ? 'warning' : 'success'
-                const ai = aiMap[s.id]
-                return (
-                  <li key={s.id}>
-                    <button
-                      type="button"
-                      className="teacher-mobile-card"
-                      onClick={() => onSelectStudent(s.id, 'overview')}
-                    >
-                      <div className="teacher-mobile-top">
-                        <span className="student-cell">
-                          <span className="avatar avatar-sm">{initials(s.name)}</span>
-                          <span className="course-main">
-                            <b>{s.name}</b>
-                            <span>{s.id}{s.cohort ? ` · ${s.cohort}` : ''}</span>
                           </span>
-                        </span>
-                        <span className={`att-value tone-${attTone}`}>
-                          {s.attendance != null ? `${s.attendance}%` : '—'}
-                        </span>
-                      </div>
-                      <div className="teacher-mobile-meta">
-                        <span>
-                          {s.risk_factors.length ? (
-                            <Status tone="danger">
-                              {s.risk_factors[0].detail}
-                              {s.risk_factors.length > 1 ? ` +${s.risk_factors.length - 1}` : ''}
-                            </Status>
-                          ) : (
-                            <Status tone="success">No risk signals</Status>
-                          )}
-                        </span>
-                        {ai && <Pill tone={ai.risk_percent >= 50 ? 'danger' : ai.risk_percent >= 25 ? 'warning' : 'success'}>{ai.risk_percent}% AI</Pill>}
-                        <span className="link-btn">View profile <Icons.ChevronRight size={13} /></span>
-                      </div>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </>
-        ) : (
-          <EmptyState
-            icon={<Icons.Users size={20} />}
-            title="No students match"
-            text="Try clearing the search query or switching filters."
-          />
-        )}
-      </article>
+                          {ai && <Pill tone={ai.risk_percent >= 50 ? 'danger' : ai.risk_percent >= 25 ? 'warning' : 'success'}>{ai.risk_percent}% AI</Pill>}
+                          <span className="link-btn">View profile <Icons.ChevronRight size={13} /></span>
+                        </div>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </>
+          ) : (
+            <EmptyState
+              icon={<Icons.Users size={20} />}
+              title="No students match"
+              text="Try clearing the search query or switching filters."
+            />
+          )}
+        </div>
+      </section>
     </div>
   )
 }

@@ -5,7 +5,7 @@ import {
 } from '../../utils/academics.js'
 import { courseTitle } from '../../utils/format.js'
 import { Icons } from '../../components/ui/Icons.jsx'
-import { EmptyState, Metric, PageLoader, Status } from '../../components/ui/Primitives.jsx'
+import { EmptyState, KpiBand, KpiCell, PageLoader, Status } from '../../components/ui/Primitives.jsx'
 import { SduOnboardCard } from '../auth/SduOnboardCard.jsx'
 
 export function AttendancePage({ sduData, sduLoading, sduStatus, onConnect, onOpenRisk }) {
@@ -25,15 +25,17 @@ export function AttendancePage({ sduData, sduLoading, sduStatus, onConnect, onOp
 
   return (
     <div className="page page-fade">
-      {/* Max 3 headline metrics */}
-      <section className="metric-grid" aria-label="Attendance summary">
-        <Metric
+      {/* Unified Policy Summary Band */}
+      <KpiBand weighted compact label="Attendance summary">
+        <KpiCell
+          lead
+          tone={list.length ? overallStanding.tone : undefined}
           label="Overall attendance"
           value={list.length ? `${overall}%` : '—'}
           valueClassName={list.length ? `tone-${overallStanding.tone}` : ''}
           foot={<Status tone={list.length ? overallStanding.tone : 'neutral'}>{list.length ? overallStanding.label : 'No records yet'}</Status>}
         />
-        <Metric
+        <KpiCell
           label="Requiring attention"
           value={over + near}
           unit={list.length ? `/ ${list.length} courses` : undefined}
@@ -47,90 +49,92 @@ export function AttendancePage({ sduData, sduLoading, sduStatus, onConnect, onOp
             </Status>
           }
         />
-        <Metric
+        <KpiCell
           label="Within safe limit"
           value={safeCount}
           unit={list.length ? `/ ${list.length} courses` : undefined}
-          foot={<span className="muted">Below {ABSENCE_WARN}% absence</span>}
+          foot={<span className="muted">Below {ABSENCE_WARN}% absence · SDU limit {ABSENCE_LIMIT}%</span>}
         />
-      </section>
+      </KpiBand>
 
-      <article className="card card-flush">
-        <header className="group-head">
+      <section className="section-open">
+        <header className="section-head">
           <h2>Attendance by course</h2>
-          <span>Absence % · SDU FX limit {ABSENCE_LIMIT}% · Select a course for details</span>
+          <span className="section-head-meta">Absence % · vertical tick marks {ABSENCE_LIMIT}% FX limit · Select a course</span>
         </header>
 
-        {list.length ? (
-          <ul className="att-list">
-            {list.map((a, idx) => {
-              const abs = absenceOf(a)
-              const attPct = Math.max(0, Math.round((100 - abs) * 10) / 10)
-              const tone = absenceTone(abs)
-              const code = a.lesson || a.course_code || ''
-              const schedMatch = sduData?.schedule?.find(s => s.course_code === code || s.course_name?.includes(code))
-              const transMatch = sduData?.transcript?.find(t => t.course_code === code)
-              const fullName = schedMatch?.course_name || transMatch?.course_name || attendanceTitle(a)
-              const cleanName = courseTitle(fullName, code)
-              const isOpen = expanded === idx
-              const margin = Math.round((ABSENCE_LIMIT - abs) * 10) / 10
+        <div className="sheet">
+          {list.length ? (
+            <ul className="att-list">
+              {list.map((a, idx) => {
+                const abs = absenceOf(a)
+                const attPct = Math.max(0, Math.round((100 - abs) * 10) / 10)
+                const tone = absenceTone(abs)
+                const code = a.lesson || a.course_code || ''
+                const schedMatch = sduData?.schedule?.find(s => s.course_code === code || s.course_name?.includes(code))
+                const transMatch = sduData?.transcript?.find(t => t.course_code === code)
+                const fullName = schedMatch?.course_name || transMatch?.course_name || attendanceTitle(a)
+                const cleanName = courseTitle(fullName, code)
+                const isOpen = expanded === idx
+                const margin = Math.round((ABSENCE_LIMIT - abs) * 10) / 10
 
-              return (
-                <li key={idx}>
-                  <button
-                    type="button"
-                    className="att-row-btn"
-                    aria-expanded={isOpen}
-                    onClick={() => setExpanded(isOpen ? null : idx)}
-                  >
-                    <div className="course-main">
-                      <b>{cleanName}</b>
-                      <span>
-                        {code && cleanName !== code ? `${code} · ` : ''}
-                        Term {a.term ?? '1'} · {a.year ?? '2026'}
-                      </span>
-                    </div>
-                    <div className="meter" aria-hidden="true">
-                      <div className={`meter-fill fill-${tone}`} style={{ width: `${Math.min(100, (abs / meterMax) * 100)}%` }} />
-                      <span className="meter-limit" style={{ left: `${(ABSENCE_LIMIT / meterMax) * 100}%` }} />
-                    </div>
-                    <span className={`att-value tone-${tone}`}>{abs}%</span>
-                  </button>
-
-                  {isOpen && (
-                    <div className="att-detail-box">
-                      <div>
-                        <strong className="tabular">{attPct}% attended</strong> ({abs}% absent) ·{' '}
-                        {margin > 0
-                          ? `${margin}% margin remaining before the ${ABSENCE_LIMIT}% FX limit.`
-                          : `At or above the ${ABSENCE_LIMIT}% SDU FX threshold.`}
+                return (
+                  <li key={idx}>
+                    <button
+                      type="button"
+                      className="att-row-btn"
+                      aria-expanded={isOpen}
+                      onClick={() => setExpanded(isOpen ? null : idx)}
+                    >
+                      <div className="course-main">
+                        <b>{cleanName}</b>
+                        <span>
+                          {code && cleanName !== code ? `${code} · ` : ''}
+                          Term {a.term ?? '1'} · {a.year ?? '2026'}
+                        </span>
                       </div>
-                      {onOpenRisk && (
-                        <button type="button" className="link-btn" onClick={onOpenRisk}>
-                          Open Safe-to-Skip calculator <Icons.ArrowRight size={14} />
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        ) : sduData?.error ? (
-          <EmptyState
-            icon={<Icons.AlertTriangle size={22} />}
-            title="SDU connection issue"
-            text={sduData.error}
-            action={<button type="button" className="btn-primary" onClick={onConnect}>Reconnect SDU Platform</button>}
-          />
-        ) : (
-          <EmptyState
-            icon={<Icons.Calendar size={20} />}
-            title="No attendance records yet"
-            text="SDU has not published absences for this term."
-          />
-        )}
-      </article>
+                      <div className="meter" aria-hidden="true">
+                        <div className={`meter-fill fill-${tone}`} style={{ width: `${Math.min(100, (abs / meterMax) * 100)}%` }} />
+                        <span className="meter-limit" style={{ left: `${(ABSENCE_LIMIT / meterMax) * 100}%` }} />
+                      </div>
+                      <span className={`att-value tone-${tone}`}>{abs}%</span>
+                    </button>
+
+                    {isOpen && (
+                      <div className="att-detail-box">
+                        <div>
+                          <strong className="tabular">{attPct}% attended</strong> ({abs}% absent) ·{' '}
+                          {margin > 0
+                            ? `${margin}% margin remaining before the ${ABSENCE_LIMIT}% FX limit.`
+                            : `At or above the ${ABSENCE_LIMIT}% SDU FX threshold.`}
+                        </div>
+                        {onOpenRisk && (
+                          <button type="button" className="link-btn" onClick={onOpenRisk}>
+                            Open Safe-to-Skip calculator <Icons.ArrowRight size={14} />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          ) : sduData?.error ? (
+            <EmptyState
+              icon={<Icons.AlertTriangle size={22} />}
+              title="SDU connection issue"
+              text={sduData.error}
+              action={<button type="button" className="btn-primary" onClick={onConnect}>Reconnect SDU Platform</button>}
+            />
+          ) : (
+            <EmptyState
+              icon={<Icons.Calendar size={20} />}
+              title="No attendance records yet"
+              text="SDU has not published absences for this term."
+            />
+          )}
+        </div>
+      </section>
 
       <p className="footnote">
         Attendance is 100% minus absence. Under SDU academic policy, missing more than {ABSENCE_LIMIT}% of a course puts it at risk of an FX grade.

@@ -140,12 +140,19 @@ export function LoginPage({ onLogin, theme, toggleTheme }) {
 
   return (
     <main className="login-page">
+      {/* Mobile SDU Campus Panoramic Header */}
+      <div className="login-mobile-campus">
+        <Brand subtitle="SDU University" />
+        {toggleTheme && <ThemeToggle theme={theme} toggleTheme={toggleTheme} />}
+      </div>
+
       <section className="login-copy">
-        <Brand subtitle="Academic Performance Workspace" />
+        <Brand subtitle="SDU Academic Workspace" />
 
         <div className="login-hero">
-          <h1>Your academic workspace,<br />clear at a glance.</h1>
-          <p>Grades, schedule, attendance, deadlines, and early academic risk insights from SDU — in one calm place.</p>
+          <span className="login-campus-badge">SDU University · Almaty</span>
+          <h1>Your studies,<br />clear at a glance.</h1>
+          <p>Grades, schedule, attendance, deadlines, and early academic risk insights from SDU — in one calm workspace.</p>
           <ul className="login-points">
             <li><Icons.CheckCircle size={17} /> Know your next class and upcoming deadlines</li>
             <li><Icons.CheckCircle size={17} /> Spot attendance and grade risks early</li>

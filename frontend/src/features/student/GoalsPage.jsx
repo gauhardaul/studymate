@@ -4,7 +4,7 @@ import { STATUS_LABEL, STATUS_TONE, checkTarget, progressPct, reachLine, serverF
 import { formatScore } from '../../utils/academics.js'
 import { fmtNum, numberOrNull } from '../../utils/format.js'
 import { Icons } from '../../components/ui/Icons.jsx'
-import { EmptyState, Metric, PageLoader, ProgressBar, Status, Tabs } from '../../components/ui/Primitives.jsx'
+import { EmptyState, KpiBand, KpiCell, PageLoader, ProgressBar, Status, Tabs } from '../../components/ui/Primitives.jsx'
 
 const GPA_GOAL_RANGE = { min: 1, max: 4, step: 0.01 }
 const ATTENDANCE_GOAL_RANGE = { min: 50, max: 100, step: 0.1 }
@@ -28,10 +28,11 @@ export function GoalStatus({ status }) {
   return <Status tone={STATUS_TONE[status] || 'neutral'}>{STATUS_LABEL[status] || status}</Status>
 }
 
-function GoalMetric({ label, current, target, status, sub }) {
+function GoalMetric({ label, current, target, status, sub, lead = false }) {
   const pct = progressPct(current?.value, target?.value)
   return (
-    <Metric
+    <KpiCell
+      lead={lead}
       label={label}
       value={current?.text ?? '—'}
       unit={target ? `/ ${target.text}` : undefined}
@@ -409,9 +410,10 @@ export function GoalsPage({ token, onOpenWhatIf }) {
 
   return (
     <div className="page page-fade">
-      {/* 1. Goal Progress KPIs (max 3) */}
-      <section className="metric-grid" aria-label="Goal progress summary">
+      {/* 1. Compact Unified Goal Progress Band */}
+      <KpiBand weighted compact label="Goal progress summary">
         <GoalMetric
+          lead
           label="Cumulative GPA"
           current={gpa.current != null ? { value: gpa.current, text: Number(gpa.current).toFixed(2) } : null}
           target={gpa.target != null ? { value: gpa.target, text: Number(gpa.target).toFixed(2) } : null}
@@ -431,7 +433,7 @@ export function GoalsPage({ token, onOpenWhatIf }) {
           status={attendance.status}
           sub={attSub}
         />
-        <Metric
+        <KpiCell
           label="Courses on target"
           value={tracked.length ? onTarget : '—'}
           unit={tracked.length ? `/ ${tracked.length}` : undefined}
@@ -445,7 +447,7 @@ export function GoalsPage({ token, onOpenWhatIf }) {
             </span>
           }
         />
-      </section>
+      </KpiBand>
 
       {/* 2. Separation of Tracking vs Editing & Planning */}
       <div className="toolbar">
@@ -473,8 +475,8 @@ export function GoalsPage({ token, onOpenWhatIf }) {
       {mode === 'track' ? (
         <>
           {(tracking.alerts?.length > 0 || tracking.recommendations?.length > 0) && (
-            <section className="card">
-              <header className="card-head"><h2>Feasibility & pace notes</h2></header>
+            <section className="rail-panel">
+              <header className="section-head" style={{ marginBottom: 12 }}><h2>Feasibility & pace notes</h2></header>
               {tracking.alerts?.length > 0 && (
                 <ul className="goal-alerts">
                   {tracking.alerts.map(a => (
@@ -493,47 +495,49 @@ export function GoalsPage({ token, onOpenWhatIf }) {
             </section>
           )}
 
-          <article className="card card-flush">
-            <header className="group-head">
+          <section className="section-open">
+            <header className="section-head">
               <h2>Course targets this term</h2>
-              <span>{tracked.length} of {courses.length} with targets</span>
+              <span className="section-head-meta">{tracked.length} of {courses.length} with targets</span>
             </header>
-            {courses.length ? (
-              <ul className="course-list">
-                {courses.map(c => {
-                  const ev = c.evaluation || {}
-                  return (
-                    <li key={c.code} className="course-row request-row">
-                      <div className="course-main">
-                        <b>{c.course}</b>
-                        <span>
-                          {c.score != null ? `Current ${formatScore(c.score)}` : ev.known ? `${ev.completion}% graded` : 'Not graded yet'}
-                          {c.target != null ? ` · Target ${fmtNum(c.target)}%` : ' · No target set'}
-                          {ev.message && c.target != null ? ` · ${ev.message}` : ''}
-                        </span>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        {c.target != null && ev.status && <GoalStatus status={ev.status} />}
-                        <button
-                          type="button"
-                          className="link-btn"
-                          onClick={() => onOpenWhatIf({ code: c.code, course: c.course, score: c.score, target: c.target })}
-                        >
-                          Simulate
-                        </button>
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : (
-              <EmptyState
-                icon={<Icons.Award size={20} />}
-                title="No courses this term yet"
-                text="Course targets appear once your courses are synced."
-              />
-            )}
-          </article>
+            <div className="sheet">
+              {courses.length ? (
+                <ul className="course-list">
+                  {courses.map(c => {
+                    const ev = c.evaluation || {}
+                    return (
+                      <li key={c.code} className="course-row request-row">
+                        <div className="course-main">
+                          <b>{c.course}</b>
+                          <span>
+                            {c.score != null ? `Current ${formatScore(c.score)}` : ev.known ? `${ev.completion}% graded` : 'Not graded yet'}
+                            {c.target != null ? ` · Target ${fmtNum(c.target)}%` : ' · No target set'}
+                            {ev.message && c.target != null ? ` · ${ev.message}` : ''}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                          {c.target != null && ev.status && <GoalStatus status={ev.status} />}
+                          <button
+                            type="button"
+                            className="link-btn"
+                            onClick={() => onOpenWhatIf({ code: c.code, course: c.course, score: c.score, target: c.target })}
+                          >
+                            Simulate
+                          </button>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <EmptyState
+                  icon={<Icons.Award size={20} />}
+                  title="No courses this term yet"
+                  text="Course targets appear once your courses are synced."
+                />
+              )}
+            </div>
+          </section>
         </>
       ) : (
         <form className="card" onSubmit={save} noValidate>

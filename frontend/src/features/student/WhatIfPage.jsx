@@ -182,104 +182,124 @@ export function WhatIfPage({ token, transcript = [], initialCourse = null }) {
     }
   }
 
+  const activeCourseObj = courses.find(c => c.code === courseCode)
+  const solvingRow = rows[solveIndex]
+
   return (
-    <div className="page page-narrow page-fade">
-      <form className="card form-stack" onSubmit={calculate}>
-        <header className="card-head" style={{ marginBottom: 4 }}>
-          <div>
-            <h2>Assessment score calculator</h2>
-            <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
-              Select the assessment you want to solve for, enter known scores, and set your target final percentage.
-            </p>
-          </div>
-        </header>
-
-        {courses.length ? (
-          <label>
-            Course
-            <select className="select select-block" value={courseCode} onChange={e => setCourseCode(e.target.value)}>
-              {courses.map(c => (
-                <option key={c.code} value={c.code}>
-                  {c.code} — {c.course} {c.score != null ? `(${c.score}%)` : ''}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <EmptyState
-            icon={<Icons.Book size={20} />}
-            title="No courses for the current term yet"
-            text="Connect and sync your SDU account to load your active courses."
-          />
-        )}
-
-        {loadingComp && <div className="muted" style={{ fontSize: 13 }}>Loading assessment components…</div>}
-
-        {courses.length > 0 && !loadingComp && (
-          <>
-            <WhatIfRows
-              rows={rows}
-              solveIndex={solveIndex}
-              onSolve={i => { setSolveIndex(i); setResult(null) }}
-              onChange={updateRow}
-              onRemove={removeRow}
-            />
-            <div className="whatif-meta">
-              <button type="button" className="btn-ghost btn-sm" onClick={addRow} disabled={rows.length >= MAX_WHATIF_ROWS}>
-                + Add component
-              </button>
-              <span className={isFullWeight(weightTotal) && rowsValid ? 'tabular' : 'whatif-warn tabular'}>
-                {rowsValid
-                  ? `Weights total ${weightTotal}%${isFullWeight(weightTotal) ? '' : ' — must equal 100%'}`
-                  : 'Each weight must be 1–100%, scores 0–100%'}
-              </span>
-            </div>
-            {WHATIF_SOURCE_HINTS[source] && (
-              <p className="whatif-hint">
-                {sourceLabel && <b>{sourceLabel}. </b>}
-                {WHATIF_SOURCE_HINTS[source]}
-              </p>
-            )}
-
-            <label>
-              Target final score (0–100%)
-              <input
-                className="input tabular"
-                type="number"
-                min={0}
-                max={100}
-                value={target}
-                onChange={e => { setTarget(e.target.value); setResult(null) }}
-              />
-            </label>
-          </>
-        )}
-
-        {err && <div className="alert-box alert-danger">{err}</div>}
-
-        {result && (
-          <div className={`whatif-result ${result.feasible ? 'feasible' : 'infeasible'}`} role="status" aria-live="polite">
-            <span style={{ flexShrink: 0, marginTop: 2 }}>
-              {result.feasible
-                ? <Icons.CheckCircle size={20} color="var(--success)" />
-                : <Icons.AlertTriangle size={20} color="var(--danger)" />}
-            </span>
+    <div className="page page-fade">
+      <form className="split-wide" onSubmit={calculate}>
+        <div className="card form-stack">
+          <header className="card-head" style={{ marginBottom: 4 }}>
             <div>
-              <b>{result.message}</b>
-              <p>
-                {result.feasible
-                  ? 'This target is achievable (≤ 100%). Your scenario has also been saved for this course.'
-                  : 'This required score exceeds 100% — consider adjusting your target or reviewing weights.'}
+              <h2>Assessment weights & scores</h2>
+              <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+                Choose the assessment to solve for, fill in known scores, and verify weights total 100%.
               </p>
             </div>
-          </div>
-        )}
+          </header>
 
-        <footer className="card-foot" style={{ justifyContent: 'flex-end' }}>
-          <button type="submit" className="btn-primary" disabled={!canCalculate}>
+          {courses.length ? (
+            <label>
+              Course
+              <select className="select select-block" value={courseCode} onChange={e => setCourseCode(e.target.value)}>
+                {courses.map(c => (
+                  <option key={c.code} value={c.code}>
+                    {c.code} — {c.course} {c.score != null ? `(${c.score}%)` : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <EmptyState
+              icon={<Icons.Book size={20} />}
+              title="No courses for the current term yet"
+              text="Connect and sync your SDU account to load your active courses."
+            />
+          )}
+
+          {loadingComp && <div className="muted" style={{ fontSize: 13 }}>Loading assessment components…</div>}
+
+          {courses.length > 0 && !loadingComp && (
+            <>
+              <WhatIfRows
+                rows={rows}
+                solveIndex={solveIndex}
+                onSolve={i => { setSolveIndex(i); setResult(null) }}
+                onChange={updateRow}
+                onRemove={removeRow}
+              />
+              <div className="whatif-meta">
+                <button type="button" className="btn-ghost btn-sm" onClick={addRow} disabled={rows.length >= MAX_WHATIF_ROWS}>
+                  + Add component
+                </button>
+                <span className={isFullWeight(weightTotal) && rowsValid ? 'tabular' : 'whatif-warn tabular'}>
+                  {rowsValid
+                    ? `Weights total ${weightTotal}%${isFullWeight(weightTotal) ? '' : ' — must equal 100%'}`
+                    : 'Each weight must be 1–100%, scores 0–100%'}
+                </span>
+              </div>
+              {WHATIF_SOURCE_HINTS[source] && (
+                <p className="whatif-hint">
+                  {sourceLabel && <b>{sourceLabel}. </b>}
+                  {WHATIF_SOURCE_HINTS[source]}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+
+        <aside className="rail-panel form-stack">
+          <header className="section-head" style={{ marginBottom: 4 }}>
+            <h2>Target & outcome</h2>
+            {activeCourseObj?.code && <code className="course-code">{activeCourseObj.code}</code>}
+          </header>
+
+          <label>
+            Target final score (0–100%)
+            <input
+              className="input tabular"
+              type="number"
+              min={0}
+              max={100}
+              value={target}
+              onChange={e => { setTarget(e.target.value); setResult(null) }}
+            />
+          </label>
+
+          {solvingRow && (
+            <p className="muted" style={{ fontSize: 12.5 }}>
+              Solving for <strong style={{ color: 'var(--text-primary)' }}>{solvingRow.name || 'selected component'}</strong> ({solvingRow.weight || 0}% weight) to reach <strong className="tabular" style={{ color: 'var(--text-primary)' }}>{target || 0}%</strong>.
+            </p>
+          )}
+
+          <button type="submit" className="btn-primary btn-block" disabled={!canCalculate}>
             <Icons.Sliders size={15} /> {loading ? 'Calculating…' : 'Calculate required score'}
           </button>
-        </footer>
+
+          {err && <div className="alert-box alert-danger">{err}</div>}
+
+          {result ? (
+            <div className={`whatif-result ${result.feasible ? 'feasible' : 'infeasible'}`} role="status" aria-live="polite">
+              <span style={{ flexShrink: 0, marginTop: 2 }}>
+                {result.feasible
+                  ? <Icons.CheckCircle size={20} color="var(--success)" />
+                  : <Icons.AlertTriangle size={20} color="var(--danger)" />}
+              </span>
+              <div>
+                <b>{result.message}</b>
+                <p>
+                  {result.feasible
+                    ? 'This target is achievable (≤ 100%). Your scenario has also been saved for this course.'
+                    : 'This required score exceeds 100% — consider adjusting your target or reviewing weights.'}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className="footnote">
+              Results appear here and automatically sync your syllabus breakdown with Goals and Grades.
+            </p>
+          )}
+        </aside>
       </form>
     </div>
   )

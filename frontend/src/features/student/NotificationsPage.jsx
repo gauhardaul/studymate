@@ -53,7 +53,7 @@ export function NotificationsPage({ token, onUnreadChange, onSelectTab }) {
         )}
       </div>
 
-      <article className="card card-flush">
+      <div className="sheet">
         {notifs.length === 0 ? (
           <EmptyState
             icon={<Icons.CheckCircle size={20} />}
@@ -92,7 +92,7 @@ export function NotificationsPage({ token, onUnreadChange, onSelectTab }) {
             })}
           </ul>
         )}
-      </article>
+      </div>
     </div>
   )
 }

@@ -1,5 +1,5 @@
 /* ============================================================
-   StudyMate Design System — Base, Typography, Motion & Print
+   StudyMate Design System V2 — Base, Typography, Motion & Print
    ============================================================ */
 
 *, *::before, *::after {
@@ -41,7 +41,7 @@ button {
 
 button:disabled {
   cursor: not-allowed;
-  opacity: 0.52;
+  opacity: 0.5;
 }
 
 a {
@@ -55,12 +55,21 @@ ul, ol {
 
 code {
   font-family: var(--mono);
-  font-size: 0.9em;
+  font-size: 0.88em;
 }
 
-h1, h2, h3, h4 {
+h1, h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+
+h3, h4 {
+  font-family: var(--font);
   font-weight: 600;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.012em;
   color: var(--text-primary);
   text-wrap: balance;
 }
@@ -123,19 +132,9 @@ p {
 .tint-accent  { background: var(--accent-soft);  color: var(--accent-text); }
 .tint-neutral { background: var(--neutral-soft); color: var(--text-secondary); }
 
-/* Motion */
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: none; }
-}
-
+/* Restrained Motion */
 @keyframes pop {
   from { opacity: 0; transform: translateY(-4px) scale(0.985); }
-  to   { opacity: 1; transform: none; }
-}
-
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(16px); }
   to   { opacity: 1; transform: none; }
 }
 
@@ -191,8 +190,8 @@ p {
 
 @media print {
   @page { size: A4; margin: 16mm; }
-  html, body { background: #FFFFFF !important; color: #101828 !important; }
-  .sidebar, .bottom-nav, .topbar, .no-print, .modal-overlay, .drawer-overlay, .toast {
+  html, body { background: #FFFFFF !important; color: #121B2B !important; }
+  .sidebar, .bottom-nav, .topbar, .no-print, .modal-overlay, .drawer-overlay, .toast, .campus-hero {
     display: none !important;
   }
   .shell, .main, .content {
@@ -203,8 +202,12 @@ p {
   .print-only { display: block !important; }
   .print-head { margin-bottom: 12px; }
   .print-head h1 { font-size: 20px; }
-  .print-head p { font-size: 12px; color: #475467; }
-  .card { box-shadow: none !important; break-inside: avoid; border-color: #D0D5DD !important; }
-  .page { max-width: none !important; gap: 12px !important; }
+  .print-head p { font-size: 12px; color: #425066; }
+  .card, .sheet, .kpi-band, .rail-panel {
+    box-shadow: none !important;
+    break-inside: avoid;
+    border-color: #CBD0C9 !important;
+  }
+  .page { max-width: none !important; gap: 14px !important; }
   .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 }

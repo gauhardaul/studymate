@@ -5,7 +5,12 @@ import { Icons } from './Icons.jsx'
 export function Brand({ subtitle }) {
   return (
     <div className="brand">
-      <div className="brand-mark" aria-hidden="true">S</div>
+      <div className="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M12 2.5L14.2 6.4L12 8.5L9.8 6.4L12 2.5Z" fill="var(--sdu-gold)" />
+          <path d="M7.5 11.2C7.5 9.7 9.1 8.8 11.8 8.8C13.9 8.8 15.5 9.5 16.4 10.6L14.7 12.1C14.1 11.4 13.1 10.9 11.8 10.9C10.5 10.9 9.8 11.3 9.8 11.9C9.8 12.6 10.6 12.9 12.5 13.3C15.1 13.8 16.8 14.8 16.8 17C16.8 19.3 14.8 20.8 11.9 20.8C9.4 20.8 7.5 19.8 6.6 18.4L8.4 16.9C9.1 17.9 10.3 18.6 11.9 18.6C13.5 18.6 14.4 18 14.4 17.2C14.4 16.4 13.6 16 11.6 15.6C9.1 15 7.5 13.9 7.5 11.2Z" fill="currentColor" />
+        </svg>
+      </div>
       <div className="brand-text">
         <b>StudyMate</b>
         {subtitle && <span>{subtitle}</span>}
@@ -27,16 +32,45 @@ export function Pill({ tone = 'neutral', children }) {
   return <span className={`pill pill-${tone}`}>{children}</span>
 }
 
-export function Metric({ label, value, unit, foot, valueClassName = '' }) {
+export function KpiBand({ children, weighted = false, compact = false, columns = 3, label }) {
+  const cls = [
+    'kpi-band',
+    weighted && 'kpi-band-weighted',
+    compact && 'kpi-band-compact',
+    columns === 2 && 'kpi-band-2',
+  ].filter(Boolean).join(' ')
+  return <section className={cls} aria-label={label}>{children}</section>
+}
+
+export function KpiCell({ label, value, unit, foot, lead = false, tone, valueClassName = '' }) {
+  const cls = [
+    'kpi-cell',
+    lead && 'kpi-cell-lead',
+    lead && tone && `kpi-tone-${tone}`,
+  ].filter(Boolean).join(' ')
   return (
-    <article className="card metric">
-      <span className="metric-label">{label}</span>
-      <div className={`metric-value ${valueClassName}`.trim()}>
+    <div className={cls}>
+      <span className="kpi-label">{label}</span>
+      <div className={`kpi-value ${valueClassName}`.trim()}>
         {value ?? '—'}
-        {unit && <span className="metric-unit">{unit}</span>}
+        {unit && <span className="kpi-unit">{unit}</span>}
       </div>
-      {foot && <div className="metric-foot">{foot}</div>}
-    </article>
+      {foot && <div className="kpi-foot">{foot}</div>}
+    </div>
+  )
+}
+
+export function Metric({ label, value, unit, foot, lead = false, tone, valueClassName = '' }) {
+  return (
+    <KpiCell
+      label={label}
+      value={value}
+      unit={unit}
+      foot={foot}
+      lead={lead}
+      tone={tone}
+      valueClassName={valueClassName}
+    />
   )
 }
 
@@ -118,23 +152,26 @@ export function PageLoader({ label }) {
 export function SkeletonDashboard() {
   return (
     <div className="page">
-      <section className="metric-grid">
+      <div className="skeleton" style={{ height: 210, borderRadius: 'var(--radius-xl)' }} />
+      <section className="kpi-band kpi-band-weighted">
         {[0, 1, 2].map(i => (
-          <div key={i} className="card metric">
-            <div className="skeleton" style={{ width: 80, height: 12 }} />
-            <div className="skeleton" style={{ width: 112, height: 32, marginTop: 14 }} />
-            <div className="skeleton" style={{ width: 96, height: 12, marginTop: 16 }} />
+          <div key={i} className="kpi-cell">
+            <div className="skeleton" style={{ width: 84, height: 12 }} />
+            <div className="skeleton" style={{ width: 112, height: 30, marginTop: 8 }} />
+            <div className="skeleton" style={{ width: 96, height: 12, marginTop: 10 }} />
           </div>
         ))}
       </section>
-      <section className="split-even">
-        {[0, 1].map(i => (
-          <div key={i} className="card">
-            <div className="skeleton" style={{ width: 120, height: 14 }} />
-            <div className="skeleton" style={{ width: '75%', height: 22, marginTop: 20 }} />
-            <div className="skeleton" style={{ width: '55%', height: 12, marginTop: 12 }} />
-          </div>
-        ))}
+      <section className="split-wide">
+        <div className="section-open">
+          <div className="skeleton" style={{ width: 160, height: 16 }} />
+          <div className="skeleton" style={{ width: '100%', height: 74, marginTop: 14 }} />
+          <div className="skeleton" style={{ width: '85%', height: 18, marginTop: 18 }} />
+        </div>
+        <div className="rail-panel">
+          <div className="skeleton" style={{ width: 120, height: 15 }} />
+          <div className="skeleton" style={{ width: '90%', height: 42, marginTop: 14 }} />
+        </div>
       </section>
     </div>
   )

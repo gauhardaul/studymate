@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { api } from '../../services/api.js'
 import { fmtDay, fmtMonth, fmtNum } from '../../utils/format.js'
 import { Icons } from '../../components/ui/Icons.jsx'
-import { Metric, PageLoader, Segmented } from '../../components/ui/Primitives.jsx'
+import { KpiBand, KpiCell, PageLoader, Segmented } from '../../components/ui/Primitives.jsx'
 import { GoalStatus } from './GoalsPage.jsx'
 
 const SUMMARY_PERIODS = [
@@ -35,12 +35,12 @@ function attendanceFoot(a, period) {
 
 function SummaryList({ title, empty, children, count }) {
   return (
-    <section className="card">
-      <header className="card-head" style={{ marginBottom: 10 }}>
+    <section className="section-open">
+      <header className="section-head" style={{ marginBottom: 8 }}>
         <h2>{title}</h2>
         {count != null && <span className="count-pill">{count}</span>}
       </header>
-      {count ? <ul className="summary-list">{children}</ul> : <p className="muted" style={{ fontSize: 13 }}>{empty}</p>}
+      {count ? <ul className="summary-list">{children}</ul> : <p className="muted" style={{ fontSize: 13, padding: '8px 0' }}>{empty}</p>}
     </section>
   )
 }
@@ -122,8 +122,8 @@ export function ReportsPage({ token, userName }) {
         <p>{userName} · {fmtDay(data.from)} – {fmtDay(data.to)} {new Date(data.to).getFullYear()}</p>
       </header>
 
-      {/* Concise executive summary first */}
-      <article className="card">
+      {/* Editorial executive summary banner */}
+      <div className="report-lead">
         <p className="summary-headline">
           {data.headline}
           <span className="muted" style={{ fontWeight: 400 }}> · {fmtDay(data.from)} – {fmtDay(data.to)}{data.archived ? ' · archived' : ''}</span>
@@ -133,7 +133,7 @@ export function ReportsPage({ token, userName }) {
             Changes are measured from your SDU syncs; StudyMate began tracking on {fmtDay(data.tracked_since)}, so comparisons fill in as syncs arrive.
           </p>
         )}
-      </article>
+      </div>
 
       {a.below_requirement && (
         <div className="alert-box alert-warning">
@@ -144,13 +144,13 @@ export function ReportsPage({ token, userName }) {
         </div>
       )}
 
-      <section className="metric-grid" aria-label="Period metrics">
-        <Metric
+      <KpiBand compact label="Period metrics">
+        <KpiCell
           label={`Attendance this ${periodWord}`}
           value={t.status === 'ok' ? `${fmtNum(t.pct)}%` : '—'}
           foot={attendanceFoot(a, periodWord)}
         />
-        <Metric
+        <KpiCell
           label="Overall attendance"
           value={a.current != null ? `${fmtNum(a.current)}%` : '—'}
           foot={
@@ -164,7 +164,7 @@ export function ReportsPage({ token, userName }) {
             )
           }
         />
-        <Metric
+        <KpiCell
           label="Cumulative GPA"
           value={data.gpa.current != null ? Number(data.gpa.current).toFixed(2) : '—'}
           foot={
@@ -178,7 +178,7 @@ export function ReportsPage({ token, userName }) {
             )
           }
         />
-      </section>
+      </KpiBand>
 
       <div className="split-even summary-grid">
         <SummaryList title="New marks" count={marksCount} empty={`No new marks this ${periodWord}.`}>

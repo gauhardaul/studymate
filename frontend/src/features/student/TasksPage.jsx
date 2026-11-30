@@ -33,10 +33,10 @@ export function TasksPage({ userId, sduData, sduStatus, deadlines, onOpenMoodle,
 
   return (
     <div className="page page-fade">
-      <section className="split">
-        {/* Left: Moodle Deadlines */}
-        <article className="card">
-          <header className="card-head">
+      <section className="split-wide">
+        {/* Left: Open Moodle Deadlines Workspace */}
+        <div className="section-open">
+          <header className="section-head">
             <div>
               <h2>Moodle deadlines</h2>
               <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>
@@ -53,28 +53,32 @@ export function TasksPage({ userId, sduData, sduStatus, deadlines, onOpenMoodle,
           </header>
 
           {!connected ? (
-            <EmptyState
-              icon={<Icons.Book size={20} />}
-              title="Connect SDU first"
-              text="Link your SDU account to sync courses and connect Moodle deadlines."
-              action={<button type="button" className="btn-primary btn-sm" onClick={onConnectSdu}>Connect SDU</button>}
-            />
+            <div className="sheet">
+              <EmptyState
+                icon={<Icons.Book size={20} />}
+                title="Connect SDU first"
+                text="Link your SDU account to sync courses and connect Moodle deadlines."
+                action={<button type="button" className="btn-primary btn-sm" onClick={onConnectSdu}>Connect SDU</button>}
+              />
+            </div>
           ) : err || (data && !data.available) ? (
-            <EmptyState
-              icon={<Icons.Clock size={20} />}
-              title={data?.moodle_connected ? 'Moodle needs reconnection' : 'Moodle is not connected'}
-              text={err || data?.reason || 'Sign in with your moodle.sdu.edu.kz account to pull upcoming and overdue deadlines.'}
-              action={
-                <button type="button" className="btn-primary btn-sm" onClick={onOpenMoodle}>
-                  {data?.moodle_connected ? 'Reconnect Moodle' : 'Connect Moodle'}
-                </button>
-              }
-            />
+            <div className="sheet">
+              <EmptyState
+                icon={<Icons.Clock size={20} />}
+                title={data?.moodle_connected ? 'Moodle needs reconnection' : 'Moodle is not connected'}
+                text={err || data?.reason || 'Sign in with your moodle.sdu.edu.kz account to pull upcoming and overdue deadlines.'}
+                action={
+                  <button type="button" className="btn-primary btn-sm" onClick={onOpenMoodle}>
+                    {data?.moodle_connected ? 'Reconnect Moodle' : 'Connect Moodle'}
+                  </button>
+                }
+              />
+            </div>
           ) : !data ? (
             <div className="skeleton" style={{ height: 96 }} />
           ) : (
             <>
-              <div className="toolbar" style={{ marginBottom: 14 }}>
+              <div className="toolbar" style={{ marginBottom: 12 }}>
                 <Segmented
                   label="Deadline status"
                   value={deadlineFilter}
@@ -94,35 +98,37 @@ export function TasksPage({ userId, sduData, sduStatus, deadlines, onOpenMoodle,
                 />
               </div>
 
-              {shownList.length ? (
-                <ul className="deadline-list">
-                  {shownList.map(d => (
-                    <li key={d.id} className="deadline">
-                      <span className={`deadline-dot ${deadlineFilter === 'overdue' ? 'deadline-dot-danger' : ''}`} />
-                      <div className="course-main">
-                        <b>{d.title}</b>
-                        <span>{deadlineCourse(d)}</span>
-                      </div>
-                      {deadlineFilter === 'overdue' ? (
-                        <Pill tone="danger">Overdue</Pill>
-                      ) : (
-                        <span className="deadline-when">{dueLabel(d.due_at)}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p id="tasks-deadlines-empty" className="muted" style={{ padding: '20px 0', fontSize: 13.5 }}>
-                  {deadlineFilter === 'overdue'
-                    ? 'No overdue assignments.'
-                    : activeFilter === ALL_COURSES
-                      ? 'Nothing due in the next 7 days.'
-                      : `${options.find(o => o.value === activeFilter)?.label || 'This course'} has no upcoming deadlines.`}
-                </p>
-              )}
+              <div className="sheet" style={{ padding: '4px 18px' }}>
+                {shownList.length ? (
+                  <ul className="deadline-list">
+                    {shownList.map(d => (
+                      <li key={d.id} className="deadline">
+                        <span className={`deadline-dot ${deadlineFilter === 'overdue' ? 'deadline-dot-danger' : ''}`} />
+                        <div className="course-main">
+                          <b>{d.title}</b>
+                          <span>{deadlineCourse(d)}</span>
+                        </div>
+                        {deadlineFilter === 'overdue' ? (
+                          <Pill tone="danger">Overdue</Pill>
+                        ) : (
+                          <span className="deadline-when">{dueLabel(d.due_at)}</span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p id="tasks-deadlines-empty" className="muted" style={{ padding: '24px 0', fontSize: 13.5 }}>
+                    {deadlineFilter === 'overdue'
+                      ? 'No overdue assignments.'
+                      : activeFilter === ALL_COURSES
+                        ? 'Nothing due in the next 7 days.'
+                        : `${options.find(o => o.value === activeFilter)?.label || 'This course'} has no upcoming deadlines.`}
+                  </p>
+                )}
+              </div>
 
               {deadlineFilter === 'upcoming' && overdue.length > 0 && (
-                <div className="up-overdue" style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+                <div className="up-overdue">
                   <button type="button" className="link-btn" onClick={() => setDeadlineFilter('overdue')}>
                     <Status tone="danger">{overdue.length} overdue assignment{overdue.length > 1 ? 's' : ''} not submitted — view overdue</Status>
                   </button>
@@ -130,9 +136,9 @@ export function TasksPage({ userId, sduData, sduStatus, deadlines, onOpenMoodle,
               )}
             </>
           )}
-        </article>
+        </div>
 
-        {/* Right: Personal Study Checklist */}
+        {/* Right: Quiet Companion Personal Checklist Rail */}
         <StudyChecklistCard userId={userId} />
       </section>
     </div>

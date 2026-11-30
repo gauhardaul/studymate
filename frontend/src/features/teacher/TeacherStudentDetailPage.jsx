@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { api } from '../../services/api.js'
 import { initials } from '../../utils/format.js'
 import { Icons } from '../../components/ui/Icons.jsx'
-import { EmptyState, Metric, PageLoader, Pill, Status, Tabs } from '../../components/ui/Primitives.jsx'
+import { EmptyState, PageLoader, Pill, Status, Tabs } from '../../components/ui/Primitives.jsx'
 
 export function TeacherStudentDetailPage({ studentId, token, aiRow, initialTab = 'overview', onBack }) {
   const [data, setData] = useState(null)
@@ -93,8 +93,9 @@ export function TeacherStudentDetailPage({ studentId, token, aiRow, initialTab =
         </button>
       </div>
 
-      <article className="card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+      {/* Unified Student Identity & Key Metrics Sheet (replaces 4 stacked boxes) */}
+      <section className="student-identity-sheet" aria-label="Student profile summary">
+        <div className="student-identity-top">
           <div className="student-cell">
             <div className="avatar avatar-lg">{initials(student.name)}</div>
             <div>
@@ -104,7 +105,7 @@ export function TeacherStudentDetailPage({ studentId, token, aiRow, initialTab =
               </p>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             {aiRow && (
               <Pill tone={aiRow.risk_percent >= 50 ? 'danger' : aiRow.risk_percent >= 25 ? 'warning' : 'success'}>
                 {aiRow.risk_percent}% AI risk · Est. GPA {aiRow.predicted_gpa.toFixed(2)}
@@ -115,27 +116,21 @@ export function TeacherStudentDetailPage({ studentId, token, aiRow, initialTab =
             </Status>
           </div>
         </div>
-      </article>
 
-      {/* 3 Key Metrics */}
-      <section className="metric-grid" aria-label="Student key metrics">
-        <Metric
-          label="Attendance"
-          value={data.attendance != null ? `${data.attendance}%` : '—'}
-          valueClassName={attTone !== 'neutral' ? `tone-${attTone}` : ''}
-          foot={<span className="muted">Overall term attendance</span>}
-        />
-        <Metric
-          label="Risk signals"
-          value={riskFactors.length}
-          valueClassName={riskFactors.length ? 'tone-danger' : 'tone-success'}
-          foot={<span className="muted">{riskFactors.length ? 'See breakdown below' : 'On track'}</span>}
-        />
-        <Metric
-          label="Interventions logged"
-          value={interventions.length}
-          foot={<span className="muted">{tutoring.length} open tutoring request{tutoring.length === 1 ? '' : 's'}</span>}
-        />
+        <div className="student-identity-metrics">
+          <div>
+            <span>Term attendance</span>
+            <b className={attTone !== 'neutral' ? `tone-${attTone}` : ''}>{data.attendance != null ? `${data.attendance}%` : '—'}</b>
+          </div>
+          <div>
+            <span>Risk signals</span>
+            <b className={riskFactors.length ? 'tone-danger' : 'tone-success'}>{riskFactors.length}</b>
+          </div>
+          <div>
+            <span>Interventions & tutoring</span>
+            <b>{interventions.length}<span className="muted" style={{ fontSize: 12.5, fontWeight: 500, marginLeft: 6 }}>· {tutoring.length} open tutoring</span></b>
+          </div>
+        </div>
       </section>
 
       <Tabs
@@ -149,43 +144,45 @@ export function TeacherStudentDetailPage({ studentId, token, aiRow, initialTab =
       />
 
       {tab === 'overview' ? (
-        <section className="split" role="tabpanel">
-          <article className="card card-flush">
-            <header className="group-head">
+        <section className="split-wide" role="tabpanel">
+          <div className="section-open">
+            <header className="section-head">
               <h2>Courses this term</h2>
-              <span>{courses.length} courses</span>
+              <span className="section-head-meta">{courses.length} courses</span>
             </header>
-            {courses.length ? (
-              <div className="table-wrap">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Course</th>
-                      <th>Code</th>
-                      <th className="col-num">Score</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {courses.map((c, idx) => (
-                      <tr key={idx}>
-                        <td><b>{c.course}</b></td>
-                        <td className="muted">{c.code}</td>
-                        <td className={`col-num ${c.score != null && c.score < 60 ? 'tone-danger' : ''}`}>
-                          <b>{c.score != null ? `${c.score}%` : 'In progress'}</b>
-                        </td>
+            <div className="sheet">
+              {courses.length ? (
+                <div className="table-wrap">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Course</th>
+                        <th>Code</th>
+                        <th className="col-num">Score</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <EmptyState icon={<Icons.Book size={20} />} title="No courses recorded" />
-            )}
-          </article>
+                    </thead>
+                    <tbody>
+                      {courses.map((c, idx) => (
+                        <tr key={idx}>
+                          <td><b>{c.course}</b></td>
+                          <td className="muted">{c.code}</td>
+                          <td className={`col-num ${c.score != null && c.score < 60 ? 'tone-danger' : ''}`}>
+                            <b>{c.score != null ? `${c.score}%` : 'In progress'}</b>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <EmptyState icon={<Icons.Book size={20} />} title="No courses recorded" />
+              )}
+            </div>
+          </div>
 
-          <div className="page" style={{ gap: 16 }}>
-            <article className="card">
-              <header className="card-head"><h2>Active risk factors</h2></header>
+          <aside className="overview-rail">
+            <div className="rail-panel">
+              <header className="section-head" style={{ marginBottom: 12 }}><h2>Active risk factors</h2></header>
               {riskFactors.length ? (
                 <ul className="risk-list">
                   {riskFactors.map((r, i) => (
@@ -198,32 +195,34 @@ export function TeacherStudentDetailPage({ studentId, token, aiRow, initialTab =
               ) : (
                 <p className="muted" style={{ fontSize: 13.5 }}>No active academic risk factors detected for this student.</p>
               )}
-            </article>
+            </div>
 
             {tutoring.length > 0 && (
-              <article className="card card-flush">
-                <header className="group-head">
+              <div className="section-open">
+                <header className="section-head">
                   <h2>Tutoring requests</h2>
-                  <span>{tutoring.length}</span>
+                  <span className="count-pill">{tutoring.length}</span>
                 </header>
-                <ul className="course-list">
-                  {tutoring.map(r => (
-                    <li key={r.id} className="course-row request-row">
-                      <div className="course-main">
-                        <b>{r.course}</b>
-                        <span>{r.preferred_time}{r.note ? ` · ${r.note}` : ''}</span>
-                      </div>
-                      <Status tone="warning">Requested</Status>
-                    </li>
-                  ))}
-                </ul>
-              </article>
+                <div className="sheet">
+                  <ul className="course-list">
+                    {tutoring.map(r => (
+                      <li key={r.id} className="course-row request-row">
+                        <div className="course-main">
+                          <b>{r.course}</b>
+                          <span>{r.preferred_time}{r.note ? ` · ${r.note}` : ''}</span>
+                        </div>
+                        <Status tone="warning">Requested</Status>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
             )}
-          </div>
+          </aside>
         </section>
       ) : (
-        <section className="split" role="tabpanel">
-          <article className="card">
+        <section className="split-wide" role="tabpanel">
+          <div className="card">
             <header className="card-head">
               <div>
                 <h2>Record advisory note or intervention</h2>
@@ -258,10 +257,10 @@ export function TeacherStudentDetailPage({ studentId, token, aiRow, initialTab =
                 <Icons.Send size={15} /> {submitting ? 'Sending…' : 'Send advisory note'}
               </button>
             </form>
-          </article>
+          </div>
 
-          <article className="card">
-            <header className="card-head">
+          <aside className="rail-panel">
+            <header className="section-head" style={{ marginBottom: 12 }}>
               <h2>Intervention history</h2>
               <span className="count-pill">{interventions.length}</span>
             </header>
@@ -285,7 +284,7 @@ export function TeacherStudentDetailPage({ studentId, token, aiRow, initialTab =
                 text="Advisory notes sent to this student will appear here chronologically."
               />
             )}
-          </article>
+          </aside>
         </section>
       )}
     </div>

@@ -188,8 +188,8 @@ export function SupportPage({ token, defaultEmail, page }) {
 
   return (
     <div className="page page-fade">
-      <section className="split">
-        <article className="card">
+      <section className="split-wide">
+        <div className="card">
           <header className="card-head"><h2>New request</h2></header>
           {sentTo !== null && (
             <div className="alert-box alert-success" style={{ marginBottom: 14 }}>
@@ -197,46 +197,48 @@ export function SupportPage({ token, defaultEmail, page }) {
             </div>
           )}
           <SupportForm token={token} defaultEmail={defaultEmail} page={page} onSent={to => { setSentTo(to); load() }} />
-        </article>
+        </div>
 
-        <article className="card card-flush">
-          <header className="group-head">
+        <section className="section-open">
+          <header className="section-head">
             <h2>Your requests</h2>
-            <span>{tickets?.length || 0}</span>
+            <span className="count-pill">{tickets?.length || 0}</span>
           </header>
-          {!tickets ? (
-            <PageLoader label="Loading requests…" />
-          ) : !tickets.length ? (
-            <EmptyState
-              icon={<Icons.Mail size={20} />}
-              title="No requests yet"
-              text="Replies from support will appear here and in your email."
-            />
-          ) : (
-            <ul className="course-list">
-              {tickets.map(t => {
-                const st = SUPPORT_STATUS[t.status] || SUPPORT_STATUS.open
-                return (
-                  <li key={t.id}>
-                    <button
-                      type="button"
-                      className="course-row request-row ticket-row"
-                      aria-expanded={openId === t.id}
-                      onClick={() => setOpenId(openId === t.id ? null : t.id)}
-                    >
-                      <span className="course-main">
-                        <b>{t.subject}</b>
-                        <span>#{t.id} · {timeAgo(t.updated_at)}</span>
-                      </span>
-                      <Status tone={st.tone}>{st.label}</Status>
-                    </button>
-                    {openId === t.id && <SupportThread token={token} ticket={t} onChanged={load} />}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </article>
+          <div className="sheet">
+            {!tickets ? (
+              <PageLoader label="Loading requests…" />
+            ) : !tickets.length ? (
+              <EmptyState
+                icon={<Icons.Mail size={20} />}
+                title="No requests yet"
+                text="Replies from support will appear here and in your email."
+              />
+            ) : (
+              <ul className="course-list">
+                {tickets.map(t => {
+                  const st = SUPPORT_STATUS[t.status] || SUPPORT_STATUS.open
+                  return (
+                    <li key={t.id}>
+                      <button
+                        type="button"
+                        className="course-row request-row ticket-row"
+                        aria-expanded={openId === t.id}
+                        onClick={() => setOpenId(openId === t.id ? null : t.id)}
+                      >
+                        <span className="course-main">
+                          <b>{t.subject}</b>
+                          <span>#{t.id} · {timeAgo(t.updated_at)}</span>
+                        </span>
+                        <Status tone={st.tone}>{st.label}</Status>
+                      </button>
+                      {openId === t.id && <SupportThread token={token} ticket={t} onChanged={load} />}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        </section>
       </section>
     </div>
   )

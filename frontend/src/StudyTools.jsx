@@ -84,9 +84,9 @@ export function StudyChecklistCard({ userId }) {
   const { done, total } = taskSummary(tasks)
 
   return (
-    <article className="card study-card">
-      <header className="card-head">
-        <h2>Personal study checklist</h2>
+    <aside className="rail-panel study-card">
+      <header className="section-head" style={{ marginBottom: 14 }}>
+        <h2>Personal checklist</h2>
         {total > 0 && (
           <span className="count-pill" aria-label={`${done} of ${total} done`}>
             {done}/{total}
@@ -155,29 +155,31 @@ export function StudyChecklistCard({ userId }) {
                     />
                     <span>{t.title}</span>
                   </label>
-                  <button
-                    type="button"
-                    className="btn-ghost btn-sm"
-                    onClick={() => startEditing(t)}
-                    aria-label={`Edit ${t.title}`}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-ghost btn-sm"
-                    onClick={() => removeTask(t.id)}
-                    aria-label={`Delete ${t.title}`}
-                  >
-                    Delete
-                  </button>
+                  <div className="study-task-actions">
+                    <button
+                      type="button"
+                      className="task-action-link"
+                      onClick={() => startEditing(t)}
+                      aria-label={`Edit ${t.title}`}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="task-action-link danger"
+                      onClick={() => removeTask(t.id)}
+                      aria-label={`Delete ${t.title}`}
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
               )}
             </li>
           ))}
         </ul>
       )}
-    </article>
+    </aside>
   )
 }
 

@@ -128,6 +128,8 @@ export function TeacherWorkspace({ token, user, logout, onUpdateUser, theme, tog
       badges={{ 'at-risk': atRiskCount }}
       title={title}
       subtitle={subtitle}
+      crumbLabel={tab === 'overview' ? 'Class Overview' : title}
+      hidePageHeader={tab === 'overview'}
       toast={toast}
       sidebarFooter={sidebarFooter}
       topbarActions={

@@ -208,42 +208,44 @@ export function InsightsPage({ token, sduStatus, onConnect }) {
 
       {view === 'plan' ? (
         <>
-          <section className="split">
-            <article className="card card-flush">
-              <header className="group-head">
+          <section className="split-wide">
+            <div className="section-open">
+              <header className="section-head">
                 <h2>{data.term_label || 'This term'} · weakest first</h2>
-                <span>Flagged below {data.threshold}%</span>
+                <span className="section-head-meta">Flagged below {data.threshold}%</span>
               </header>
-              {data.ranked.length ? (
-                <ul className="course-list">
-                  {data.ranked.map(r => (
-                    <li key={r.code + r.course} className="course-row">
-                      <div className="course-main">
-                        <b>
-                          {r.course}
-                          {r.weak && weak[0]?.course === r.course && <span className="tag tag-danger" style={{ marginLeft: 8 }}>#1 priority</span>}
-                          {strengthNames.includes(r.course) && <span className="tag tag-success" style={{ marginLeft: 8 }}>Strength</span>}
-                        </b>
-                        <span>
-                          {r.topic_gap
-                            ? <>Weakest part: {r.topic_gap.name} · {r.topic_gap.score}%</>
-                            : r.letter ? 'Letter grade only from SDU' : 'No assessment breakdown from SDU'}
-                        </span>
-                      </div>
-                      <span className={`course-score ${r.weak ? 'tone-danger' : ''}`}>{r.letter || `${r.score}%`}</span>
-                      <span className={`dot dot-${r.weak ? 'danger' : r.score < 75 ? 'warning' : 'success'}`} style={{ justifySelf: 'end' }} />
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <EmptyState icon={<Icons.Book size={20} />} title="No grades this term yet" text="Subjects appear once grades are published." />
-              )}
-            </article>
+              <div className="sheet">
+                {data.ranked.length ? (
+                  <ul className="course-list">
+                    {data.ranked.map(r => (
+                      <li key={r.code + r.course} className="course-row">
+                        <div className="course-main">
+                          <b>
+                            {r.course}
+                            {r.weak && weak[0]?.course === r.course && <span className="tag tag-danger" style={{ marginLeft: 8 }}>#1 priority</span>}
+                            {strengthNames.includes(r.course) && <span className="tag tag-success" style={{ marginLeft: 8 }}>Strength</span>}
+                          </b>
+                          <span>
+                            {r.topic_gap
+                              ? <>Weakest part: {r.topic_gap.name} · {r.topic_gap.score}%</>
+                              : r.letter ? 'Letter grade only from SDU' : 'No assessment breakdown from SDU'}
+                          </span>
+                        </div>
+                        <span className={`course-score ${r.weak ? 'tone-danger' : ''}`}>{r.letter || `${r.score}%`}</span>
+                        <span className={`dot dot-${r.weak ? 'danger' : r.score < 75 ? 'warning' : 'success'}`} style={{ justifySelf: 'end' }} />
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState icon={<Icons.Book size={20} />} title="No grades this term yet" text="Subjects appear once grades are published." />
+                )}
+              </div>
+            </div>
 
-            <article className="card">
-              <header className="card-head">
+            <aside className="rail-panel">
+              <header className="section-head" style={{ marginBottom: 14 }}>
                 <h2>Study plan</h2>
-                {plan.total > 0 && <span className="muted tabular">{plan.done} / {plan.total} done</span>}
+                {plan.total > 0 && <span className="section-head-meta tabular">{plan.done} / {plan.total} done</span>}
               </header>
               {weak.length ? (
                 <>
@@ -269,33 +271,49 @@ export function InsightsPage({ token, sduStatus, onConnect }) {
                   ))}
                 </>
               ) : (
-                <EmptyState
-                  icon={<Icons.CheckCircle size={20} />}
-                  title="No weak subjects this term"
-                  text={`Every graded course in this term is at ${data.threshold}% or above.`}
-                />
+                <div className="form-stack">
+                  <div className="alert-box alert-success">
+                    <Icons.CheckCircle size={16} />
+                    <span>All graded courses this term are at or above {data.threshold}%.</span>
+                  </div>
+                  {strengthNames.length > 0 && (
+                    <div>
+                      <span className="overview-eyebrow">Top strengths</span>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                        {strengthNames.map(name => <span key={name} className="tag tag-success">{name}</span>)}
+                      </div>
+                    </div>
+                  )}
+                  {data.average != null && (
+                    <p className="muted" style={{ fontSize: 13 }}>
+                      Term average is <strong className="tabular" style={{ color: 'var(--text-primary)' }}>{data.average}%</strong>. Need help preparing for finals? You can request a faculty tutoring session anytime.
+                    </p>
+                  )}
+                </div>
               )}
-            </article>
+            </aside>
           </section>
 
           {data.tutoring_requests?.length > 0 && (
-            <article className="card card-flush">
-              <header className="group-head">
+            <section className="section-open">
+              <header className="section-head">
                 <h2>Tutoring requests</h2>
                 <button type="button" className="link-btn" onClick={() => setTutoringFor(courseNames[0] || '')}>New request</button>
               </header>
-              <ul className="course-list">
-                {data.tutoring_requests.map(r => (
-                  <li key={r.id} className="course-row request-row">
-                    <div className="course-main">
-                      <b>{r.course}</b>
-                      <span>{r.preferred_time}{r.note ? ` · ${r.note}` : ''}</span>
-                    </div>
-                    <Status tone="warning">Requested</Status>
-                  </li>
-                ))}
-              </ul>
-            </article>
+              <div className="sheet">
+                <ul className="course-list">
+                  {data.tutoring_requests.map(r => (
+                    <li key={r.id} className="course-row request-row">
+                      <div className="course-main">
+                        <b>{r.course}</b>
+                        <span>{r.preferred_time}{r.note ? ` · ${r.note}` : ''}</span>
+                      </div>
+                      <Status tone="warning">Requested</Status>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </section>
           )}
         </>
       ) : (

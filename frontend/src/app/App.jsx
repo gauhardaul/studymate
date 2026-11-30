@@ -32,7 +32,10 @@ export function App() {
   }
 
   useEffect(() => {
-    const onAuthExpired = () => setSession(null)
+    const onAuthExpired = () => {
+      try { localStorage.removeItem('session') } catch {}
+      setSession(null)
+    }
     window.addEventListener('auth:expired', onAuthExpired)
     return () => window.removeEventListener('auth:expired', onAuthExpired)
   }, [])
