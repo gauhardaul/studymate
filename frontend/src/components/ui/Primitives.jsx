@@ -140,11 +140,34 @@ export function EmptyState({ icon, title, text, action }) {
   )
 }
 
+// StudyMate logo: the sidebar brand mark (navy tile, SDU gold diamond, white S), drawn whole
+// so it can spin; the splash in index.html uses the same artwork
+export function LogoMark({ size = 64 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+      <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="#132B52" stroke="#3A4C74" strokeWidth="1.2"/>
+      <g transform="translate(6 6) scale(0.8333)"><path d="M12 2.5L14.2 6.4L12 8.5L9.8 6.4L12 2.5Z" fill="#C9923E"/><path d="M7.5 11.2C7.5 9.7 9.1 8.8 11.8 8.8C13.9 8.8 15.5 9.5 16.4 10.6L14.7 12.1C14.1 11.4 13.1 10.9 11.8 10.9C10.5 10.9 9.8 11.3 9.8 11.9C9.8 12.6 10.6 12.9 12.5 13.3C15.1 13.8 16.8 14.8 16.8 17C16.8 19.3 14.8 20.8 11.9 20.8C9.4 20.8 7.5 19.8 6.6 18.4L8.4 16.9C9.1 17.9 10.3 18.6 11.9 18.6C13.5 18.6 14.4 18 14.4 17.2C14.4 16.4 13.6 16 11.6 15.6C9.1 15 7.5 13.9 7.5 11.2Z" fill="#FFFFFF"/></g>
+    </svg>
+  )
+}
+
+// The logo turning around its vertical axis while something loads (like a coin flip)
+export function LogoLoader({ size = 64, label, className = '' }) {
+  return (
+    <div className={`logo-loader ${className}`} role="status" aria-live="polite">
+      <div className="logo-coin" style={{ width: size, height: size }}>
+        <div className="logo-coin-face"><LogoMark size={size} /></div>
+        <div className="logo-coin-face logo-coin-back"><LogoMark size={size} /></div>
+      </div>
+      {label && <span>{label}</span>}
+    </div>
+  )
+}
+
 export function PageLoader({ label }) {
   return (
-    <div className="page-loader page-fade" role="status" aria-live="polite">
-      <div className="spinner" />
-      <span>{label}</span>
+    <div className="page-loader page-fade">
+      <LogoLoader size={40} label={label} />
     </div>
   )
 }

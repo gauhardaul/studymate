@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { api } from '../services/api.js'
 import { useTheme } from '../hooks/useTheme.js'
-import { Brand } from '../components/ui/Primitives.jsx'
+import { Brand, LogoLoader } from '../components/ui/Primitives.jsx'
 import { LoginPage } from '../features/auth/LoginPage.jsx'
 import { SduCallback } from '../features/auth/SduCallback.jsx'
 import { StudentWorkspace } from '../features/student/StudentWorkspace.jsx'
@@ -22,6 +22,14 @@ function readStoredSession() {
 }
 
 export function AuthGateScreen({ label, error, onRetry, onSignOut }) {
+  if (!error) {
+    // Same spinning logo as the splash in index.html, so a reload flows straight into it
+    return (
+      <main className="auth-gate-screen">
+        <LogoLoader size={72} label={label || 'Verifying session…'} className="logo-loader-screen" />
+      </main>
+    )
+  }
   return (
     <main className="auth-gate-screen" role="status" aria-live="polite">
       <div className="auth-gate-card">
