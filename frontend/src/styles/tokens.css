@@ -82,7 +82,7 @@
   --sidebar-w:           244px;
   --sidebar-collapsed-w: 68px;
   --topbar-h:            54px;
-  --content-max:         1160px;
+  --content-max:         1280px;
 
   /* Motion */
   --ease:     cubic-bezier(0.2, 0, 0, 1);

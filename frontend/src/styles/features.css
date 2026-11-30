@@ -1853,3 +1853,746 @@
   .focus-circle { width: 196px; }
   .focus-time { font-size: 40px; }
 }
+
+
+/* ============================================================
+   StudyMate V3 Targeted Layouts — Onboarding, Risk, Insights,
+   Goals, and Executive Account Settings
+   ============================================================ */
+
+/* ─── Full-Screen Dedicated SDU Onboarding ──────────────────── */
+.onboard-page {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.onboard-page::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image: var(--sdu-campus-photo);
+  background-size: cover;
+  background-position: center 48%;
+  opacity: 0.16;
+}
+
+[data-theme="dark"] .onboard-page::before {
+  opacity: 0.14;
+  filter: brightness(0.65);
+}
+
+.onboard-topbar {
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 16px 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.onboard-center {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 12px 24px 48px;
+}
+
+.onboard-sheet-standalone {
+  width: 100%;
+  max-width: 540px;
+  box-shadow: var(--shadow-lg);
+}
+
+.onboard-campus-tag {
+  position: absolute;
+  left: 18px;
+  bottom: 14px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(11, 25, 49, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(8px);
+}
+
+.onboard-campus-tag::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--sdu-gold);
+}
+
+.onboard h1 {
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+
+.onboard-benefits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  margin-bottom: 22px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.onboard-benefits li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.onboard-benefits svg {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.onboard-foot {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.onboard-foot small {
+  margin-top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.onboard-form-wrap {
+  padding: 26px 28px 28px;
+}
+
+.onboard-form-head {
+  margin-bottom: 18px;
+}
+
+.onboard-form-head h2 {
+  font-size: 20px;
+}
+
+.onboard-form-head p {
+  margin-top: 4px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+/* ─── Academic Risk V3 (Balanced Verdict + 3-Up Actions + 2-Col Factors) ── */
+.risk-verdict {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 24px;
+  align-items: center;
+  padding: 22px 24px 22px 28px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.risk-verdict::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--accent);
+}
+
+.risk-verdict.tone-bar-danger::before  { background: var(--danger); }
+.risk-verdict.tone-bar-warning::before { background: var(--warning); }
+.risk-verdict.tone-bar-success::before { background: var(--success); }
+
+.risk-verdict-score {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 22px;
+  border-right: 1px solid var(--border);
+}
+
+.risk-verdict-num {
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.risk-verdict-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.risk-verdict-body p {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.risk-verdict-stats {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.risk-verdict-stats strong {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.risk-verdict-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+/* Balanced 3-up Priority Actions Grid */
+.risk-action-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.risk-action-grid.cols-1 { grid-template-columns: minmax(0, 1fr); }
+.risk-action-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.risk-action-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.risk-action-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--neutral);
+}
+
+.risk-action-card.sev-danger::before  { background: var(--danger); }
+.risk-action-card.sev-warning::before { background: var(--warning); }
+
+.risk-action-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.risk-action-card b {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+
+.risk-action-card p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+/* Grouped Extra Alerts inside Collapsible Disclosure */
+.risk-group-block {
+  padding-top: 14px;
+}
+
+.risk-group-block + .risk-group-block {
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.risk-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+/* Balanced Equal-Weight 2-Column Contributing Factors */
+.risk-factors-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.risk-factors-col {
+  padding: 20px 22px;
+  min-width: 0;
+}
+
+.risk-factors-col + .risk-factors-col {
+  border-left: 1px solid var(--border);
+}
+
+.risk-factors-col h3 {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+}
+
+/* ─── Analytics & Insights V3 (Full-Width Table & Score Bars) ─ */
+.insights-strengths-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.insights-bar-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 120px;
+  max-width: 240px;
+}
+
+.insights-bar-cell .progress {
+  flex: 1;
+  height: 6px;
+}
+
+.insights-delta {
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.insights-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.insights-plan-card {
+  padding: 16px 18px;
+  background: var(--surface-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+/* ─── Goals V3 (Focused Overview & Progressive Disclosure) ──── */
+.goals-guidance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.goals-edit-section {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.goals-helper-row {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+/* ─── Profile & Settings V3 (Executive 2-Column Layout) ─────── */
+.settings-layout {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 820px);
+  gap: 32px;
+  align-items: start;
+}
+
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  position: sticky;
+  top: calc(var(--topbar-h) + 20px);
+}
+
+.settings-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-align: left;
+  transition-property: background-color, color;
+  transition-duration: var(--dur-fast);
+}
+
+.settings-nav-btn svg {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.settings-nav-btn:hover {
+  background: var(--surface-2);
+  color: var(--text-primary);
+}
+
+.settings-nav-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.settings-nav-btn.active svg {
+  color: var(--accent);
+}
+
+.settings-nav-status {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-nav-status-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.settings-surface {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 24px 26px;
+}
+
+.settings-identity {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.settings-identity .avatar-lg {
+  width: 56px;
+  height: 56px;
+  font-size: 19px;
+}
+
+.settings-identity-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.settings-identity-copy h2 {
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.settings-identity-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.settings-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.settings-meta-item {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface-panel);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.settings-meta-item span {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.settings-meta-item strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.settings-block-head {
+  margin-bottom: 16px;
+}
+
+.settings-block-head h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.settings-block-head p {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.settings-inline-form {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  max-width: 480px;
+}
+
+.settings-inline-form .input {
+  flex: 1;
+  height: 38px;
+}
+
+.settings-inline-form .btn-primary {
+  height: 38px;
+  padding: 0 18px;
+}
+
+.settings-service-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.settings-service-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  flex-wrap: wrap;
+}
+
+.settings-service-brand {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+
+.settings-service-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  flex-shrink: 0;
+}
+
+.theme-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  max-width: 480px;
+}
+
+.theme-choice-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: var(--radius-lg);
+  border: 1.5px solid var(--border);
+  background: var(--surface-panel);
+  text-align: left;
+  transition-property: border-color, background-color;
+  transition-duration: var(--dur-fast);
+}
+
+.theme-choice-card:hover {
+  border-color: var(--border-strong);
+}
+
+.theme-choice-card.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.theme-swatch {
+  width: 32px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid rgba(128, 144, 168, 0.35);
+  flex-shrink: 0;
+}
+
+.theme-swatch-light {
+  background: linear-gradient(135deg, #F6F6F3 50%, #1B4D8E 50%);
+}
+
+.theme-swatch-dark {
+  background: linear-gradient(135deg, #0C111A 50%, #4E8DF5 50%);
+}
+
+/* ─── Responsive Rules for V3 Targeted Layouts ──────────────── */
+@media (max-width: 1020px) {
+  .risk-verdict {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .risk-verdict-score {
+    flex-direction: row;
+    align-items: center;
+    gap: 14px;
+    padding-right: 0;
+    border-right: none;
+  }
+  .risk-verdict-actions {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+  }
+  .risk-action-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .risk-factors-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .risk-factors-col + .risk-factors-col {
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 860px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .settings-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+    overflow: visible;
+  }
+  .settings-nav-btn {
+    white-space: nowrap;
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+  .settings-nav-status {
+    display: none;
+  }
+}
+
+.insights-strength-tag {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .onboard-topbar {
+    padding: 14px 16px;
+  }
+  .onboard-center {
+    padding: 8px 16px 32px;
+  }
+  .onboard-form-wrap {
+    padding: 20px 18px;
+  }
+  .settings-surface {
+    padding: 18px;
+  }
+  .settings-meta-grid,
+  .theme-choice-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-inline-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .risk-verdict {
+    padding: 18px;
+  }
+  .risk-verdict-num {
+    font-size: 32px;
+  }
+}

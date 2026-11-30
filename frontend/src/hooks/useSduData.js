@@ -43,6 +43,8 @@ export function usePastAttendance(token, connected, termsBack) {
 
 export function useSduWorkspace(token, onUnreadChange) {
   const [sduStatus, setSduStatus] = useState(null)
+  const [sduChecking, setSduChecking] = useState(true)
+  const [sduCheckError, setSduCheckError] = useState('')
   const [sduLoading, setSduLoading] = useState(false)
   const [syncVersion, setSyncVersion] = useState(0)
   const [sduData, setSduData] = useState({
@@ -62,15 +64,17 @@ export function useSduWorkspace(token, onUnreadChange) {
       .catch(() => {})
   }, [token, onUnreadChange])
 
-  useEffect(() => { refreshUnread() }, [refreshUnread])
-
   const checkSduStatus = useCallback(async () => {
+    setSduCheckError('')
     try {
       const s = await api('/api/sdu/status', token)
       setSduStatus(s)
       return s
-    } catch {
+    } catch (e) {
+      setSduCheckError(e.message || 'Could not check SDU connection status.')
       return null
+    } finally {
+      setSduChecking(false)
     }
   }, [token])
 
@@ -127,9 +131,11 @@ export function useSduWorkspace(token, onUnreadChange) {
 
   useEffect(() => {
     let cancelled = false
+    setSduChecking(true)
     ;(async () => {
       const status = await checkSduStatus()
       if (cancelled || !status?.connected) return
+      refreshUnread()
       await loadSduLiveData()
       if (cancelled) return
       try {
@@ -185,6 +191,8 @@ export function useSduWorkspace(token, onUnreadChange) {
 
   return {
     sduStatus,
+    sduChecking,
+    sduCheckError,
     sduLoading,
     sduData,
     syncVersion,

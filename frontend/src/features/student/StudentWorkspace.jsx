@@ -10,6 +10,8 @@ import { AvatarMenu } from '../../components/AvatarMenu.jsx'
 import { NotificationsDropdown } from '../../components/NotificationsDropdown.jsx'
 import { Icons } from '../../components/ui/Icons.jsx'
 import { Modal, Status, ThemeToggle } from '../../components/ui/Primitives.jsx'
+import { AuthGateScreen } from '../../app/App.jsx'
+import { SduOnboardingScreen } from '../auth/SduOnboardCard.jsx'
 import { SduPortalForm } from '../auth/SduPortalForm.jsx'
 import { MoodleConnectModal } from '../auth/MoodleConnectModal.jsx'
 import { SupportPage } from '../support/SupportPage.jsx'
@@ -51,6 +53,8 @@ export function StudentWorkspace({ token, user, logout, onUpdateUser, theme, tog
 
   const {
     sduStatus,
+    sduChecking,
+    sduCheckError,
     sduLoading,
     sduData,
     syncVersion,
@@ -184,6 +188,37 @@ export function StudentWorkspace({ token, user, logout, onUpdateUser, theme, tog
       )}
     </div>
   )
+
+  // 1. Loading SDU connection status — never flash dashboard or onboarding card
+  if (sduChecking) {
+    return <AuthGateScreen label="Loading your SDU workspace…" />
+  }
+
+  // 2. Network/server error while checking SDU status — allow retry instead of falsely disconnecting
+  if (sduCheckError && !sduStatus) {
+    return (
+      <AuthGateScreen
+        error={sduCheckError}
+        onRetry={() => checkSduStatus()}
+        onSignOut={logout}
+      />
+    )
+  }
+
+  // 3. Authenticated student without a connected SDU account — dedicated full-screen SDU onboarding
+  if (!connected) {
+    return (
+      <SduOnboardingScreen
+        user={user}
+        token={token}
+        logout={logout}
+        onUpdateUser={onUpdateUser}
+        theme={theme}
+        toggleTheme={toggleTheme}
+        onConnected={handlePortalConnected}
+      />
+    )
+  }
 
   return (
     <>

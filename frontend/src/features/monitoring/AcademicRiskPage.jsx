@@ -9,8 +9,15 @@ import {
   simulationView, skipLine, skippedHours,
 } from '../../monitoring.js'
 import { Icons } from '../../components/ui/Icons.jsx'
-import { EmptyState, KpiBand, KpiCell, PageLoader, Pill, Status, Tabs } from '../../components/ui/Primitives.jsx'
+import { EmptyState, PageLoader, Pill, Tabs } from '../../components/ui/Primitives.jsx'
 import { SduOnboardCard } from '../auth/SduOnboardCard.jsx'
+
+const SEVERITY_ORDER = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
+const GROUP_LABELS = {
+  high: 'High priority',
+  medium: 'Watch & moderate',
+  info: 'Informational notices',
+}
 
 function useOverview(api, token, version) {
   const [state, setState] = useState({ loading: true, data: null, error: '' })
@@ -21,6 +28,28 @@ function useOverview(api, token, version) {
   }, [api, token])
   useEffect(() => { load() }, [load, version])
   return [state, load]
+}
+
+/* Deduplicate alerts that repeat the top verdict verbatim, then sort by priority */
+function organizeRiskAlerts(rawAlerts = []) {
+  const actionable = rawAlerts.filter(a => {
+    const isDupSummary = a.type === 'ai_risk' || /^ai risk is \d+%/i.test(a.title || '')
+    return !isDupSummary
+  })
+  const source = actionable.length ? actionable : rawAlerts
+  const sorted = [...source].sort(
+    (a, b) => (SEVERITY_ORDER[a.severity] ?? 5) - (SEVERITY_ORDER[b.severity] ?? 5)
+  )
+  const topThree = sorted.slice(0, 3)
+  const extra = sorted.slice(3)
+
+  const groupedExtra = { high: [], medium: [], info: [] }
+  extra.forEach(a => {
+    if (a.severity === 'critical' || a.severity === 'high') groupedExtra.high.push(a)
+    else if (a.severity === 'medium') groupedExtra.medium.push(a)
+    else groupedExtra.info.push(a)
+  })
+  return { totalCount: source.length, topThree, extra, groupedExtra }
 }
 
 /* ─── Safe-to-skip calculator ────────────────────────────────────── */
@@ -299,7 +328,7 @@ function CuratorSection({ api, token }) {
   )
 }
 
-/* ─── Main Academic Risk Page ────────────────────────────────────── */
+/* ─── Main Academic Risk Page V3 ─────────────────────────────────── */
 export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syncing, version, initialSection = 'overview' }) {
   const [{ loading, data, error }, reload] = useOverview(api, token, version)
   const [section, setSection] = useState(initialSection)
@@ -338,44 +367,47 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
 
   const risk = data?.risk
   const alerts = data?.alerts || []
+  const { totalCount, topThree, extra, groupedExtra } = organizeRiskAlerts(alerts)
   const courses = (data?.safe_to_skip?.items || []).map(c => ({ code: c.code, name: c.name }))
   const trend = (data?.history || []).map((h, i) => ({ i: i + 1, risk: Math.round(h.risk * 100) }))
   const maxImpact = risk ? Math.max(1, ...(risk.reasons || []).map(r => Math.abs(r.impact))) : 1
   const maxHelp = risk ? Math.max(1, ...(risk.helping || []).map(r => Math.abs(r.impact))) : 1
+  const tone = risk ? riskTone(risk.risk_percent) : 'neutral'
 
   return (
     <div className="page page-fade">
-      {/* Unified Risk Verdict Band (no 3 disconnected cards) */}
+      {/* 1. Prominent Single-Source Risk Verdict (No Duplication Below) */}
       {risk ? (
-        <KpiBand weighted compact label="Current risk status">
-          <KpiCell
-            lead
-            tone={riskTone(risk.risk_percent)}
-            label="Estimated academic risk"
-            value={`${risk.risk_percent}%`}
-            valueClassName={`tone-${riskTone(risk.risk_percent)}`}
-            foot={
-              <Pill tone={RISK_TONE[risk.level]}>
-                {risk.level[0].toUpperCase() + risk.level.slice(1)} risk{risk.fx ? ' · FX warning' : ''}
-              </Pill>
-            }
-          />
-          <KpiCell
-            label="Estimated GPA"
-            value={risk.predicted_gpa.toFixed(2)}
-            unit="/ 4.00"
-            foot={<span className="muted">Statistical estimate, not guaranteed</span>}
-          />
-          <KpiCell
-            label="Active risk alerts"
-            value={alerts.length}
-            foot={
-              <Status tone={alerts.length ? 'warning' : 'success'}>
-                {alerts.length ? 'Review recommended steps below' : 'No active warnings'}
-              </Status>
-            }
-          />
-        </KpiBand>
+        <section className={`risk-verdict tone-bar-${tone}`} aria-label="Current risk status">
+          <div className="risk-verdict-score">
+            <span className={`risk-verdict-num tone-${tone}`}>{risk.risk_percent}%</span>
+            <Pill tone={RISK_TONE[risk.level]}>
+              {risk.level[0].toUpperCase() + risk.level.slice(1)} risk{risk.fx ? ' · FX warning' : ''}
+            </Pill>
+          </div>
+
+          <div className="risk-verdict-body">
+            <p>{risk.summary || 'Your academic risk score is computed from synced attendance, grades, and deadlines.'}</p>
+            <div className="risk-verdict-stats">
+              <span>Estimated GPA: <strong>{risk.predicted_gpa.toFixed(2)}</strong> / 4.00</span>
+              <span>Priority notices: <strong>{totalCount}</strong></span>
+              <span className="muted">
+                {lastSyncedLabel(data?.last_synced || sduStatus?.updated_at)}
+                {sduStatus?.demo_mode ? ' · demo' : ''}
+              </span>
+            </div>
+          </div>
+
+          <div className="risk-verdict-actions">
+            <button type="button" className="btn-ghost btn-sm" onClick={sync} disabled={syncing}>
+              <Icons.Refresh size={14} className={syncing ? 'spinning' : ''} />
+              {syncing ? 'Syncing…' : 'Refresh'}
+            </button>
+            <button type="button" className="btn-ghost btn-sm" onClick={sendEmail} disabled={emailState.busy}>
+              <Icons.Mail size={14} /> {emailState.busy ? 'Sending…' : 'Email summary'}
+            </button>
+          </div>
+        </section>
       ) : (
         <div className="sheet">
           <EmptyState
@@ -387,46 +419,116 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
         </div>
       )}
 
-      {/* Progressive disclosure tabs */}
-      <div className="toolbar">
+      {emailState.message && (
+        <div className={`alert-box ${emailState.ok ? 'alert-success' : 'alert-warning'}`} role="status">
+          {emailState.message}
+        </div>
+      )}
+
+      {/* 2. Clean Full-Width Tabs */}
+      <div className="tabs-row">
         <Tabs
           label="Academic risk sections"
           value={section}
           onChange={setSection}
           options={[
-            { id: 'overview', label: 'Factors & Actions', badge: alerts.length || null },
+            { id: 'overview', label: 'Overview', badge: totalCount || null },
             { id: 'skips', label: 'Safe to Skip' },
             { id: 'simulate', label: 'Impact Simulator' },
-            { id: 'history', label: 'History & Email Alerts' },
+            { id: 'history', label: 'History & Alerts' },
           ]}
         />
-        <div className="toolbar-end">
-          <span className="muted" style={{ fontSize: 12.5 }}>
-            {lastSyncedLabel(data?.last_synced || sduStatus?.updated_at)}
-            {sduStatus?.demo_mode ? ' · demo' : ''}
-          </span>
-          <button type="button" className="btn-ghost btn-sm" onClick={sync} disabled={syncing}>
-            <Icons.Refresh size={14} className={syncing ? 'spinning' : ''} />
-            {syncing ? 'Syncing…' : 'Refresh'}
-          </button>
-        </div>
       </div>
 
+      {/* 3. Overview Tab — Balanced Horizontal Flow (Zero Empty Columns) */}
       {section === 'overview' && (
-        <section className="split-wide" role="tabpanel">
-          <div className="section-open">
+        <div className="page" style={{ gap: 24 }} role="tabpanel">
+          {/* Tier 1: Top 3 Recommended Actions + Expandable Remaining Warnings */}
+          <section className="section-open">
             <header className="section-head">
-              <h2>Main contributing factors</h2>
-              {risk?.explainer && <span className="section-head-meta">Explainer: {risk.explainer.toUpperCase()}</span>}
+              <h2>Top recommended actions</h2>
+              <span className="section-head-meta">
+                {topThree.length
+                  ? totalCount > topThree.length
+                    ? `Showing top ${topThree.length} of ${totalCount}`
+                    : `${totalCount} active ${totalCount === 1 ? 'notice' : 'notices'}`
+                  : 'All clear'}
+              </span>
             </header>
 
-            {risk ? (
-              <>
-                {risk.summary && <p className="mon-summary">{risk.summary}</p>}
+            {topThree.length ? (
+              <div className={`risk-action-grid ${topThree.length < 3 ? `cols-${topThree.length}` : ''}`}>
+                {topThree.map((a, i) => {
+                  const sevTone = SEVERITY_TONE[a.severity] || 'neutral'
+                  return (
+                    <article key={`${a.type}-${a.course}-${i}`} className={`risk-action-card sev-${sevTone}`}>
+                      <div className="risk-action-head">
+                        <Pill tone={sevTone}>{SEVERITY_LABEL[a.severity] || a.severity}</Pill>
+                        {a.course && <code className="course-code">{a.course}</code>}
+                      </div>
+                      <b>{a.title}</b>
+                      <p>{a.detail}</p>
+                    </article>
+                  )
+                })}
+              </div>
+            ) : (
+              <div className="sheet">
+                <EmptyState
+                  icon={<Icons.CheckCircle size={20} />}
+                  title="No immediate alerts"
+                  text="Your attendance, deadlines, and grades currently look stable."
+                />
+              </div>
+            )}
 
-                {risk.reasons?.length > 0 && (
-                  <>
-                    <h3 className="mon-sub">Increasing risk (top {risk.reasons.length})</h3>
+            {extra.length > 0 && (
+              <details className="disclosure-panel" style={{ marginTop: 14 }}>
+                <summary>
+                  <span>Additional course warnings & notices ({extra.length})</span>
+                  <Icons.ChevronDown size={16} className="disclosure-chevron" />
+                </summary>
+                <div className="disclosure-body">
+                  {(['high', 'medium', 'info']).map(groupKey => {
+                    const groupItems = groupedExtra[groupKey]
+                    if (!groupItems.length) return null
+                    return (
+                      <div key={groupKey} className="risk-group-block">
+                        <div className="risk-group-title">
+                          <span>{GROUP_LABELS[groupKey]}</span>
+                          <span className="count-pill">{groupItems.length}</span>
+                        </div>
+                        <ul className="mon-alerts">
+                          {groupItems.map((a, idx) => (
+                            <li key={`${a.type}-${a.course}-${idx}`} className={`mon-alert mon-alert-${SEVERITY_TONE[a.severity] || 'neutral'}`}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                <Pill tone={SEVERITY_TONE[a.severity] || 'neutral'}>{SEVERITY_LABEL[a.severity] || a.severity}</Pill>
+                                <b>{a.title}</b>
+                              </div>
+                              <p>{a.detail}</p>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )
+                  })}
+                </div>
+              </details>
+            )}
+          </section>
+
+          {/* Tier 2: Balanced Equal-Weight Contributing Factors */}
+          {risk && (
+            <section className="section-open">
+              <header className="section-head">
+                <h2>Key contributing factors</h2>
+                <span className="section-head-meta">Impact on estimated risk percentage</span>
+              </header>
+
+              <div className="risk-factors-grid">
+                <div className="risk-factors-col">
+                  <h3>Increasing risk {risk.reasons?.length ? `(${risk.reasons.length})` : ''}</h3>
+                  {risk.reasons?.length > 0 ? (
                     <ul className="mon-reasons">
                       {risk.reasons.map(r => (
                         <li key={r.feature}>
@@ -436,12 +538,14 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
                         </li>
                       ))}
                     </ul>
-                  </>
-                )}
+                  ) : (
+                    <p className="muted" style={{ fontSize: 13 }}>No active risk-increasing factors.</p>
+                  )}
+                </div>
 
-                {risk.helping?.length > 0 && (
-                  <>
-                    <h3 className="mon-sub">Lowering risk</h3>
+                <div className="risk-factors-col">
+                  <h3>Lowering risk {risk.helping?.length ? `(${risk.helping.length})` : ''}</h3>
+                  {risk.helping?.length > 0 ? (
                     <ul className="mon-reasons mon-helping">
                       {risk.helping.map(r => (
                         <li key={r.feature}>
@@ -451,75 +555,47 @@ export function AcademicRiskPage({ api, token, sduStatus, onConnect, onSync, syn
                         </li>
                       ))}
                     </ul>
-                  </>
-                )}
-
-                <p className="footnote" style={{ marginTop: 18 }}>
-                  Factor weights indicate how many percentage points each signal adds to (red) or subtracts from (green) your estimated risk. Model outputs are advisory estimates, not guaranteed outcomes.
-                </p>
-              </>
-            ) : (
-              <p className="muted" style={{ fontSize: 13.5 }}>No risk explanation available until academic records are synced.</p>
-            )}
-          </div>
-
-          <aside className="rail-panel">
-            <header className="section-head" style={{ marginBottom: 10 }}>
-              <h2>Recommended next steps</h2>
-              <button type="button" className="btn-ghost btn-sm" onClick={sendEmail} disabled={emailState.busy}>
-                <Icons.Mail size={14} /> {emailState.busy ? 'Sending…' : 'Email summary'}
-              </button>
-            </header>
-
-            {emailState.message && (
-              <div className={`alert-box ${emailState.ok ? 'alert-success' : 'alert-warning'}`} style={{ marginBottom: 12 }} role="status">
-                {emailState.message}
+                  ) : (
+                    <p className="muted" style={{ fontSize: 13 }}>No protective factors identified yet.</p>
+                  )}
+                </div>
               </div>
-            )}
 
-            {alerts.length ? (
-              <ul className="mon-alerts">
-                {alerts.map((a, i) => (
-                  <li key={`${a.type}-${a.course}-${i}`} className={`mon-alert mon-alert-${SEVERITY_TONE[a.severity] || 'neutral'}`}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <Pill tone={SEVERITY_TONE[a.severity] || 'neutral'}>{SEVERITY_LABEL[a.severity] || a.severity}</Pill>
-                      <b>{a.title}</b>
-                    </div>
-                    <p>{a.detail}</p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState
-                icon={<Icons.CheckCircle size={20} />}
-                title="No immediate alerts"
-                text="Your attendance and grades currently look stable."
-              />
-            )}
-          </aside>
-        </section>
+              <details className="disclosure-quiet" style={{ marginTop: 12 }}>
+                <summary>
+                  <span>How this risk estimate is calculated{risk.explainer ? ` · ${risk.explainer.toUpperCase()}` : ''}</span>
+                  <Icons.ChevronDown size={14} className="disclosure-chevron" />
+                </summary>
+                <div className="disclosure-quiet-body">
+                  Factor weights indicate how many percentage points each signal adds to (red) or subtracts from (green) your estimated risk.
+                  Estimates rely strictly on synced attendance, grades, and deadlines — unrecorded assessments or pending instructor markings may affect accuracy. Model outputs are advisory estimates, not guaranteed outcomes.
+                </div>
+              </details>
+            </section>
+          )}
+        </div>
       )}
 
       {section === 'skips' && <div role="tabpanel"><SafeToSkipSection data={data?.safe_to_skip} /></div>}
 
       {section === 'simulate' && (
         <div role="tabpanel">
-        {data?.has_data && courses.length > 0 ? (
-          <SimulationSection api={api} token={token} courses={courses} />
-        ) : (
-          <article className="card">
-            <EmptyState
-              icon={<Icons.Sliders size={20} />}
-              title="No class-hour data to simulate"
-              text="Sync your SDU attendance hours to run skip-impact simulations."
-            />
-          </article>
-        )}
+          {data?.has_data && courses.length > 0 ? (
+            <SimulationSection api={api} token={token} courses={courses} />
+          ) : (
+            <div className="sheet">
+              <EmptyState
+                icon={<Icons.Sliders size={20} />}
+                title="No class-hour data to simulate"
+                text="Sync your SDU attendance hours to run skip-impact simulations."
+              />
+            </div>
+          )}
         </div>
       )}
 
       {section === 'history' && (
-        <section className="split" role="tabpanel">
+        <section className="split-even" role="tabpanel">
           <article className="card">
             <header className="card-head">
               <h2>Risk history & model details</h2>
