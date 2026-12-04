@@ -325,6 +325,7 @@ export function StudentWorkspace({ token, user, logout, onUpdateUser, theme, tog
             syncing={sduLoading}
             version={syncVersion}
             initialSection={riskSection}
+            onSelectTab={setTab}
           />
         )}
         {tab === 'insights' && (
