@@ -24,9 +24,9 @@ Cards exist only when they serve a clear functional boundary (e.g., an editorial
 
 1. **Unified Horizontal Metric Bands (`<KpiBand>`):** Every primary summary row (Overview, Grades, Attendance, Insights, Goals, Reports, Teacher Overview/At-Risk/Analytics) uses the single hairline-divided `<KpiBand>` component. Lead accents use an **inset vertical indicator** (`top: 14px; bottom: 14px`) so `border-radius` never clips accent bars into curved corner artifacts.
 2. **Aligned Section Headers (`.section-head`):** Side-by-side columns share matching top heading baselines above their respective `.sheet` or `.rail-panel` containers.
-3. **Architectural Ledger Sheets (`.sheet`):** Structured tables (Grades, Attendance with explicit `0%–30% FX` axis scale, Insights subject standing, Teacher roster) and open hairline-separated timetables (Schedule Day & dynamic 5/6/7-day Week boards) live inside a single crisp hairline-bordered sheet without nested boxes.
+3. **Architectural Ledger Sheets (`.sheet`):** Structured tables (Grades, Attendance with confirmed and unmarked hours alongside the FX allowance, Insights subject standing, Teacher roster) and open hairline-separated timetables (Schedule Day & dynamic 5/6/7-day Week boards) live inside a single crisp hairline-bordered sheet without nested boxes.
 4. **Quiet Contextual Rails (`.rail-panel`):** Secondary panels wrap tightly around their content (`align-self: start`) or stretch symmetrically where paired in equal two-column views.
-5. **Consistent Column Alignment & Reading Widths:** Sticky topbar (`54px`) and content share `max-width: 1280px` (`padding: 0 32px`). Focused reading/inbox pages use `.page-medium` (`940px`) or `.page-narrow` (`780px`); Focus Timer uses `.focus-layout` (`580px`).
+5. **Consistent Column Alignment & Reading Widths:** The sticky topbar (`54px`) and main content use the full width beside the sidebar, with shared 20–32px desktop gutters and 16px mobile gutters. Focused reading/inbox pages use `.page-medium` (`940px`) or `.page-narrow` (`780px`); Focus Timer uses `.focus-layout` (`580px`).
 6. **Unified Controls & Shell Behavior:** Native `<select>` elements use custom stroke chevrons matching `SemesterPicker` and export menus; `AppShell` restores scroll position to top on navigation and locks body scroll whenever mobile drawers or modals are open.
 
 ---

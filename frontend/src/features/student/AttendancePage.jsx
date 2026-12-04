@@ -1,164 +1,225 @@
-import React, { useState } from 'react'
-import {
-  ABSENCE_LIMIT, ABSENCE_WARN, absenceOf, absenceTone,
-  attendanceStanding, attendanceTitle, calcOverallAttendance,
-} from '../../utils/academics.js'
-import { courseTitle } from '../../utils/format.js'
+import React, { useEffect, useState } from 'react'
+import { buildAttendanceCourses } from '../../attendance.js'
+import { api } from '../../services/api.js'
+import { ABSENCE_LIMIT, calcOverallAttendance } from '../../utils/academics.js'
+import { fmtDay, fmtNum } from '../../utils/format.js'
 import { Icons } from '../../components/ui/Icons.jsx'
-import { EmptyState, KpiBand, KpiCell, PageLoader, Status } from '../../components/ui/Primitives.jsx'
+import { AcademicPageHeader, EmptyState, KpiBand, KpiCell, PageLoader, ProgressBar, Status } from '../../components/ui/Primitives.jsx'
 import { SduOnboardCard } from '../auth/SduOnboardCard.jsx'
 
-export function AttendancePage({ sduData, sduLoading, sduStatus, onConnect, onOpenRisk }) {
-  const [expanded, setExpanded] = useState(null)
-  const attendanceList = sduData?.attendance || []
+const sessionStatus = {
+  present: ['Present', 'success'],
+  absent: ['Absent', 'danger'],
+  permitted: ['Excused', 'neutral'],
+  pending: ['Unmarked', 'warning'],
+}
+const hours = value => value == null ? '—' : `${fmtNum(value)} h`
 
-  if (!sduStatus?.connected && !attendanceList.length) return <SduOnboardCard onConnect={onConnect} />
-  if (sduLoading && !attendanceList.length) return <PageLoader label="Loading attendance…" />
+function CourseHistory({ sessions }) {
+  if (!sessions.length) return <p className="muted">Dated attendance history is unavailable from SDU.</p>
+  const summary = new Map()
+  for (const { date, status } of sessions) {
+    const counts = summary.get(date) || {}
+    counts[status] = (counts[status] || 0) + 1
+    summary.set(date, counts)
+  }
+  return (
+    <details className="attendance-history">
+      <summary>Attendance history <Icons.ChevronDown size={14} className="academic-chevron" /></summary>
+      <ul className="report-activity-list">
+        {[...summary].map(([date, counts]) => (
+          <li key={date}>
+            <b>{fmtDay(date)}</b>
+            <span className="attendance-history-marks">
+              {Object.entries(sessionStatus).filter(([status]) => counts[status]).map(([status, [label, tone]]) => (
+                <Status key={status} tone={tone}>{label} {hours(counts[status])}</Status>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
 
-  const list = [...attendanceList].sort((a, b) => absenceOf(b) - absenceOf(a))
-  const overall = calcOverallAttendance(list)
-  const over = list.filter(a => absenceOf(a) >= ABSENCE_LIMIT).length
-  const near = list.filter(a => absenceOf(a) >= ABSENCE_WARN && absenceOf(a) < ABSENCE_LIMIT).length
-  const safeCount = list.length - over - near
-  const overallStanding = !over && !near && overall >= 85
-    ? { tone: 'success', label: 'All courses within limit' }
-    : attendanceStanding(overall)
-  const meterMax = 40
+function Allowance({ course, loading }) {
+  if (course.remaining === 0) return <><b>0 h</b><small>No scheduled hours left</small></>
+  if (course.remainingHours == null) return <span className="muted">{loading ? 'Checking…' : 'Unavailable'}</span>
+  return (
+    <>
+      <b>{hours(course.remainingHours)}</b>
+      {course.classes && <small>{course.classes.classes} {course.classes.classes === 1 ? 'class' : 'classes'} at {hours(course.classes.hoursPerClass)} each</small>}
+    </>
+  )
+}
+
+function AttendanceCourse({ course, onOpenRisk, loading }) {
+  const { name, code, status, attendance, absent, pending } = course
+  return (
+    <li>
+      <details className="attendance-course" name="attendance-courses">
+        <summary className="attendance-ledger academic-ledger-row">
+          <span className="academic-course"><b>{name}</b>{code && <small>{code}</small>}</span>
+          <span className="attendance-rate">
+            <span className="academic-mobile-label">Attendance</span>
+            <b>{attendance == null ? '—' : `${fmtNum(attendance)}%`}</b>
+            {attendance != null && <ProgressBar pct={attendance} tone={status.tone === 'neutral' ? 'accent' : status.tone} />}
+          </span>
+          <span className="attendance-absences">
+            <span className="academic-mobile-label">Confirmed absent</span><b>{hours(absent)}</b>
+          </span>
+          <span className="attendance-pending">
+            <span className="academic-mobile-label">Unmarked</span><b className={pending > 0 ? 'tone-warning' : ''}>{hours(pending)}</b>
+          </span>
+          <span className="attendance-allowance">
+            <span className="academic-mobile-label">Allowance</span><Allowance course={course} loading={loading} />
+          </span>
+          <span className="attendance-standing"><Status tone={status.tone}>{status.label}</Status></span>
+          <Icons.ChevronDown size={16} className="academic-chevron attendance-chevron" />
+        </summary>
+        <div className="attendance-detail">
+          <div className="attendance-detail-facts">
+            <dl>
+              <div><dt>Term contact hours</dt><dd>{hours(course.hours)}</dd></div>
+              <div><dt>Present</dt><dd>{hours(course.present)}</dd></div>
+              <div><dt>Excused</dt><dd>{hours(course.permitted)}</dd></div>
+              <div><dt>Upcoming contact hours</dt><dd>{hours(course.remaining)}</dd></div>
+            </dl>
+            {course.limit != null && <p>Up to {hours(course.limit)} of confirmed absence keeps this course below the FX threshold.</p>}
+            {course.conflicted && <p className="tone-warning">SDU and Academic Risk have different journal totals. Sync again to refresh the allowance.</p>}
+            {course.remainingHours == null && !course.conflicted && <p className="muted">The allowance needs confirmed absences and the course’s total contact hours from a synced journal.</p>}
+            {pending > 0 && (
+              <p className="tone-warning">
+                If all {hours(pending)} unmarked become absences, {course.pendingFx ? 'this course would reach the FX limit.'
+                  : course.conditionalHours == null ? 'the remaining allowance is unavailable.'
+                    : `${hours(course.conditionalHours)} of allowance would remain.`}
+              </p>
+            )}
+            {course.policyHours > 0 && course.remaining != null && course.remaining < course.policyHours && (
+              <p className="muted">The policy leaves {hours(course.policyHours)} of margin. The allowance above is capped by the remaining timetable.</p>
+            )}
+            {course.remaining == null && course.policyHours != null && (
+              <p className="muted">SDU did not provide the upcoming hours for this course.</p>
+            )}
+            {course.remaining > 0 && course.remainingHours != null && !course.classes && (
+              <p className="muted">Class counts require a verified timetable with consistent lesson lengths.</p>
+            )}
+          </div>
+          <div className="attendance-detail-history">
+            <CourseHistory sessions={course.sessions} />
+            {onOpenRisk && (
+              <button type="button" className="link-btn" onClick={() => onOpenRisk('simulate')}>
+                Open Impact Simulator <Icons.ArrowRight size={14} />
+              </button>
+            )}
+          </div>
+        </div>
+      </details>
+    </li>
+  )
+}
+
+export function AttendancePage({ token, syncVersion, sduData, sduLoading, sduStatus, syncError, onConnect, onOpenRisk, onSync }) {
+  const [journal, setJournal] = useState(null)
+  const [journalError, setJournalError] = useState(false)
+  const [checking, setChecking] = useState(true)
+  const connected = sduStatus?.connected
+  const rows = sduData?.attendance || []
+
+  useEffect(() => {
+    if (!connected || !token) return
+    let active = true
+    setChecking(true)
+    setJournalError(false)
+    api('/api/monitoring/overview', token)
+      .then(data => { if (active) setJournal(data) })
+      .catch(() => { if (active) setJournalError(true) })
+      .finally(() => { if (active) setChecking(false) })
+    return () => { active = false }
+  }, [connected, token, syncVersion])
+
+  if (!connected && !rows.length) return <SduOnboardCard onConnect={onConnect} />
+  const issue = sduData?.attendanceIssue
+  const courses = buildAttendanceCourses(rows, sduData?.schedule || [], journal, {
+    staleSchedule: !!sduData?.scheduleIssue || !!issue || !!syncError || journalError,
+  })
+  const loading = sduLoading || checking || (connected && sduData?.attendance == null && !issue)
+  const overallRows = courses.filter(c => c.absence != null).map(c => ({ absence: c.absence }))
+  const attention = courses.filter(c => c.status.priority < 4)
+  const atLimit = attention.filter(c => c.status.priority === 0)
+  const pendingCourses = courses.filter(c => c.pending != null)
+  const unmarked = pendingCourses.reduce((total, c) => total + c.pending, 0)
+  const issueText = issue?.message || syncError || (journalError ? 'Academic Risk is temporarily unavailable.' : '')
+  const usingSaved = courses.length > 0 && (issue || journalError || syncError)
+  const date = issue?.since || sduData?.attendanceFetchedAt || journal?.last_synced
 
   return (
-    <div className="page page-fade">
-      {/* Unified Policy Summary Band */}
-      <KpiBand weighted compact label="Attendance summary">
-        <KpiCell
-          lead
-          tone={list.length ? overallStanding.tone : undefined}
-          label="Overall attendance"
-          value={list.length ? `${overall}%` : '—'}
-          valueClassName={list.length ? `tone-${overallStanding.tone}` : ''}
-          foot={<Status tone={list.length ? overallStanding.tone : 'neutral'}>{list.length ? overallStanding.label : 'No records yet'}</Status>}
-        />
-        <KpiCell
-          label="Requiring attention"
-          value={over + near}
-          unit={list.length ? `/ ${list.length} courses` : undefined}
-          foot={
-            <Status tone={over ? 'danger' : near ? 'warning' : 'success'}>
-              {over
-                ? `${over} over ${ABSENCE_LIMIT}% FX limit`
-                : near
-                  ? `${near} approaching ${ABSENCE_LIMIT}% limit`
-                  : 'All courses within limit'}
-            </Status>
-          }
-        />
-        <KpiCell
-          label="Within safe limit"
-          value={safeCount}
-          unit={list.length ? `/ ${list.length} courses` : undefined}
-          foot={<span className="muted">Under {ABSENCE_WARN}% absent · {ABSENCE_LIMIT}% FX limit</span>}
-        />
-      </KpiBand>
+    <div className="page academic-page page-fade">
+      <AcademicPageHeader title="Attendance"
+        subtitle={date ? `SDU records · updated ${fmtDay(date)}` : 'SDU course attendance and absence limits'}>
+        {onOpenRisk && (
+          <button type="button" className="btn-ghost btn-sm" onClick={() => onOpenRisk('skips')}>
+            <Icons.Shield size={15} /> Attendance Planner
+          </button>
+        )}
+        {onSync && (
+          <button type="button" className="btn-primary btn-sm" onClick={onSync} disabled={sduLoading}>
+            <Icons.Refresh size={15} className={sduLoading ? 'spinning' : ''} /> {sduLoading ? 'Syncing…' : 'Sync SDU'}
+          </button>
+        )}
+      </AcademicPageHeader>
 
-      <section className="section-open">
-        <header className="section-head">
-          <h2>Attendance by course</h2>
-          <span className="section-head-meta">Select any course for attendance margin & breakdown</span>
-        </header>
-
-        <div className="sheet">
-          {list.length ? (
-            <>
-            <div className="att-scale-row" aria-hidden="true">
-              <span>Course</span>
-              <div className="att-scale-axis">
-                <span>0%</span>
-                <span className="att-scale-limit">{ABSENCE_LIMIT}% FX</span>
-                <span>{meterMax}%</span>
-              </div>
-              <span style={{ textAlign: 'right' }}>Absent</span>
-            </div>
-            <ul className="att-list">
-              {list.map((a, idx) => {
-                const abs = absenceOf(a)
-                const attPct = Math.max(0, Math.round((100 - abs) * 10) / 10)
-                const tone = absenceTone(abs)
-                const code = a.lesson || a.course_code || ''
-                const schedMatch = sduData?.schedule?.find(s => s.course_code === code || s.course_name?.includes(code))
-                const transMatch = sduData?.transcript?.find(t => t.course_code === code)
-                const fullName = schedMatch?.course_name || transMatch?.course_name || attendanceTitle(a)
-                const cleanName = courseTitle(fullName, code)
-                const isOpen = expanded === idx
-                const margin = Math.round((ABSENCE_LIMIT - abs) * 10) / 10
-                const unmarked = Number(a.unmarked ?? a.not_submitted ?? a.pending ?? 0) || 0
-                const confirmedAbs = a.absent_hours ?? a.absent ?? null
-
-                return (
-                  <li key={idx}>
-                    <button
-                      type="button"
-                      className="att-row-btn"
-                      aria-expanded={isOpen}
-                      onClick={() => setExpanded(isOpen ? null : idx)}
-                    >
-                      <div className="course-main">
-                        <b>{cleanName}</b>
-                        <span>
-                          {code && cleanName !== code ? `${code} · ` : ''}
-                          Term {a.term ?? '1'} · {a.year ?? '2026'}
-                          {unmarked > 0 ? ` · ${unmarked} unmarked` : ''}
-                        </span>
-                      </div>
-                      <div className="meter" aria-hidden="true">
-                        <div className={`meter-fill fill-${tone}`} style={{ width: `${Math.min(100, (abs / meterMax) * 100)}%` }} />
-                        <span className="meter-limit" style={{ left: `${(ABSENCE_LIMIT / meterMax) * 100}%` }} />
-                      </div>
-                      <span className={`att-value tone-${tone}`}>{abs}%</span>
-                    </button>
-
-                    {isOpen && (
-                      <div className="att-detail-box">
-                        <div>
-                          <strong className="tabular">{attPct}% attended</strong> ({abs}% confirmed absent
-                          {confirmedAbs != null ? ` · ${confirmedAbs}h` : ''}) ·{' '}
-                          {margin > 0
-                            ? `${margin}% margin remaining before the ${ABSENCE_LIMIT}% FX limit.`
-                            : `At or above the ${ABSENCE_LIMIT}% SDU FX threshold.`}
-                          {unmarked > 0 && (
-                            <span className="tone-warning"> · {unmarked} unmarked record{unmarked === 1 ? '' : 's'} not counted as absences yet.</span>
-                          )}
-                        </div>
-                        {onOpenRisk && (
-                          <button type="button" className="link-btn" onClick={onOpenRisk}>
-                            Open Safe-to-Skip calculator <Icons.ArrowRight size={14} />
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-            </>
-          ) : sduData?.error ? (
-            <EmptyState
-              icon={<Icons.AlertTriangle size={22} />}
-              title="SDU connection issue"
-              text={sduData.error}
-              action={<button type="button" className="btn-primary" onClick={onConnect}>Reconnect SDU Platform</button>}
-            />
-          ) : (
-            <EmptyState
-              icon={<Icons.Calendar size={20} />}
-              title="No attendance records yet"
-              text="SDU has not published absences for this term."
-            />
-          )}
+      {issueText && (
+        <div role="status" className="academic-notice tone-warning">
+          <Icons.AlertTriangle size={17} />
+          <span>{usingSaved ? 'Some records may be out of date. ' : ''}{issueText}</span>
         </div>
-      </section>
+      )}
 
-      <p className="footnote">
-        Attendance is 100% minus absence. Under SDU academic policy, missing more than {ABSENCE_LIMIT}% of a course puts it at risk of an FX grade.
-      </p>
+      {loading && !courses.length && !issueText ? <PageLoader label="Loading attendance…" /> : (
+        <>
+          <KpiBand compact label="Attendance summary">
+            <KpiCell lead label="Overall attendance" value={overallRows.length ? `${fmtNum(calcOverallAttendance(overallRows))}%` : '—'}
+              foot={overallRows.length ? `From ${overallRows.length} course ${overallRows.length === 1 ? 'record' : 'records'}` : 'No attendance rates available'} />
+            <KpiCell label="Courses needing attention" value={courses.length ? attention.length : '—'}
+              foot={attention.length ? (atLimit.length ? `${atLimit.length} at or above the FX limit` : 'Close to the limit or awaiting marks')
+                : courses.length ? (courses.some(c => c.status.priority === 4) ? 'Some limits are unavailable' : 'No courses flagged') : 'No course records'} />
+            <KpiCell label="Unmarked attendance" value={pendingCourses.length ? hours(unmarked) : '—'}
+              foot={pendingCourses.length === courses.length && courses.length ? 'Awaiting instructor marks'
+                : pendingCourses.length ? `SDU provided unmarked hours for ${pendingCourses.length} of ${courses.length} courses`
+                  : 'Unmarked hours unavailable'} />
+          </KpiBand>
+
+          <section className="section-open">
+            <header className="section-head attendance-section-head">
+              <div>
+                <h2>Remaining absence allowance</h2>
+                <p>Additional academic hours below the {ABSENCE_LIMIT}% FX limit, based on confirmed absences.</p>
+              </div>
+            </header>
+            <div className="sheet">
+              {courses.length ? (
+                <>
+                  <div className="attendance-ledger academic-ledger-head" aria-hidden="true">
+                    <span>Course</span><span>Attendance</span><span>Confirmed absent</span>
+                    <span>Unmarked</span><span>Allowance</span><span>Status</span><span />
+                  </div>
+                  <ul className="academic-ledger-list">
+                    {courses.map(course => (
+                      <AttendanceCourse key={course.key} course={course} loading={loading} onOpenRisk={onOpenRisk} />
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <EmptyState icon={<Icons.Calendar size={20} />}
+                  title={issueText ? 'Attendance could not be loaded' : 'No attendance records yet'}
+                  text={issueText ? 'Sync with SDU to try again.' : 'Course records will appear after SDU publishes them.'} />
+              )}
+            </div>
+            {courses.length > 0 && <p className="footnote attendance-footnote">Allowances reflect the synced journal and SDU attendance rule. Your instructor’s current journal determines attendance standing.</p>}
+          </section>
+        </>
+      )}
     </div>
   )
 }

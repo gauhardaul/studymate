@@ -270,11 +270,9 @@
 }
 
 .topbar-inner {
-  max-width: var(--content-max);
   width: 100%;
   height: 100%;
-  margin: 0 auto;
-  padding: 0 32px;
+  padding-inline: var(--workspace-gutter);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -321,13 +319,12 @@
 
 /* ─── Main Content Container (Exact Edge Alignment) ─────────── */
 .content {
-  padding: 24px 32px 64px;
+  padding: 24px var(--workspace-gutter) 64px;
 }
 
 .content-inner {
-  max-width: var(--content-max);
   width: 100%;
-  margin: 0 auto;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 22px;
@@ -1915,8 +1912,8 @@ button.avatar:hover {
     display: none;
   }
 
-  .topbar-inner {
-    padding: 0 16px;
+  .shell {
+    --workspace-gutter: 16px;
   }
 
   .topbar-crumb-brand {
@@ -1930,7 +1927,7 @@ button.avatar:hover {
   }
 
   .content {
-    padding: 16px 16px 92px;
+    padding-block: 16px 92px;
   }
 
   .page-header-copy h1 {

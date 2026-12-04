@@ -58,6 +58,7 @@ export function StudentWorkspace({ token, user, logout, onUpdateUser, theme, tog
     sduLoading,
     sduData,
     syncVersion,
+    syncError,
     checkSduStatus,
     loadSduLiveData,
     syncSdu,
@@ -235,7 +236,7 @@ export function StudentWorkspace({ token, user, logout, onUpdateUser, theme, tog
         title={title}
         subtitle={subtitle}
         crumbLabel={tab === 'overview' ? 'Overview' : title}
-        hidePageHeader={tab === 'overview' && connected}
+        hidePageHeader={['overview', 'goals', 'reports', 'attendance'].includes(tab)}
         toast={toast}
         sidebarFooter={sidebarFooter}
         mobileDrawerFooter={mobileDrawerFooter}
@@ -298,11 +299,15 @@ export function StudentWorkspace({ token, user, logout, onUpdateUser, theme, tog
         )}
         {tab === 'attendance' && (
           <AttendancePage
+            token={token}
+            syncVersion={syncVersion}
+            onSync={handleSduSync}
+            syncError={syncError}
             sduData={sduData}
             sduLoading={sduLoading}
             sduStatus={sduStatus}
             onConnect={() => setShowPortalConnect(true)}
-            onOpenRisk={() => { setRiskSection('skips'); setTab('risk') }}
+            onOpenRisk={section => { setRiskSection(section); setTab('risk') }}
           />
         )}
         {tab === 'tasks' && (
@@ -337,6 +342,7 @@ export function StudentWorkspace({ token, user, logout, onUpdateUser, theme, tog
         )}
         {tab === 'goals' && (
           <GoalsPage
+            syncVersion={syncVersion}
             token={token}
             onOpenWhatIf={openWhatIf}
           />

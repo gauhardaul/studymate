@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { api } from '../../services/api.js'
-import { STATUS_LABEL, STATUS_TONE, checkTarget, progressPct, reachLine, serverFieldErrors, simulateCourse } from '../../goals.js'
+import { STATUS_LABEL, STATUS_TONE, checkTarget, reachLine, serverFieldErrors, simulateCourse } from '../../goals.js'
 import { formatScore } from '../../utils/academics.js'
 import { fmtNum, numberOrNull } from '../../utils/format.js'
 import { Icons } from '../../components/ui/Icons.jsx'
-import { EmptyState, KpiBand, KpiCell, PageLoader, ProgressBar, Status, Tabs } from '../../components/ui/Primitives.jsx'
+import { AcademicPageHeader, EmptyState, KpiBand, KpiCell, PageLoader, ProgressBar, Status } from '../../components/ui/Primitives.jsx'
 
 const GPA_GOAL_RANGE = { min: 1, max: 4, step: 0.01 }
 const ATTENDANCE_GOAL_RANGE = { min: 50, max: 100, step: 0.1 }
@@ -28,30 +28,27 @@ export function GoalStatus({ status }) {
   return <Status tone={STATUS_TONE[status] || 'neutral'}>{STATUS_LABEL[status] || status}</Status>
 }
 
-function GoalMetric({ label, current, target, status, sub, lead = false, onQuickEdit }) {
-  const pct = progressPct(current?.value, target?.value)
+function GoalMetric({ label, current, target, status, maximum, unit = '', decimals = 0, lead }) {
+  const scale = value => Math.max(0, Math.min(100, value / maximum * 100))
+  const format = value => value == null ? '—' : `${unit ? fmtNum(value, decimals) : Number(value).toFixed(decimals)}${unit}`
   return (
     <KpiCell
       lead={lead}
       label={label}
-      value={current?.text ?? '—'}
-      unit={target ? `/ ${target.text}` : undefined}
-      foot={target ? (
+      value={format(current)}
+      unit={target == null ? undefined : `/ ${format(target)} target`}
+      foot={
         <>
-          {pct != null && <ProgressBar pct={pct} tone={STATUS_TONE[status] === 'neutral' ? 'accent' : (STATUS_TONE[status] || 'accent')} />}
-          <span className="metric-note" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}>
-            <GoalStatus status={status} />
-            {sub && <span className="muted"> · {sub}</span>}
-          </span>
-        </>
-      ) : (
-        <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-          <span className="muted">{sub || 'No target set'}</span>
-          {onQuickEdit && (
-            <button type="button" className="link-btn" onClick={onQuickEdit}>Set target</button>
+          {current != null && target != null && (
+            <div className="goal-target-meter">
+              <ProgressBar pct={scale(current)} label={`${label} on a ${maximum}${unit} scale`} />
+              <i aria-hidden="true" style={{ left: `${scale(target)}%` }} />
+            </div>
           )}
-        </span>
-      )}
+          {target != null ? <GoalStatus status={status || 'insufficient_data'} /> :
+            <span className="muted">{current == null ? 'Current result unavailable · no target' : 'No target set'}</span>}
+        </>
+      }
     />
   )
 }
@@ -209,50 +206,34 @@ function CourseWhatIf({ course, token, onOpenFull }) {
   )
 }
 
-function GoalCourseRow({ course, value, onChange, serverError, token, onOpenWhatIf }) {
+function CourseTargetField({ course, value, onChange, serverError, token, onOpenWhatIf }) {
   const ev = course.evaluation || {}
-  const reach = ev.known ? { known: true, max_exact: ev.max_exact, maximum: ev.maximum, final: ev.final } : { known: false, missing: ['assessment weights and grades'] }
-  const check = checkTarget(value, reach)
-  const invalid = Boolean(serverError) || check.state === 'impossible' || check.state === 'invalid'
-  const feedbackId = `goal-course-${course.code}`
-
+  const reach = ev.known ? ev : { known: false, missing: ['assessment weights and grades'] }
+  const feedbackId = 'goal-course-feedback'
   return (
-    <li className="goal-course">
-      <div className="course-row goal-row">
-        <div className="course-main">
-          <b>{course.course}</b>
-          <span>
-            {course.score != null ? `Now ${formatScore(course.score)}` : ev.known ? `${ev.completion}% graded` : 'Not graded yet'}
-            {course.target != null && ev.status && <> · <GoalStatus status={ev.status} /></>}
-          </span>
-        </div>
-        <label className="goal-course-input">
-          <span className="sr-only">Target for {course.course}, %</span>
-          <input
-            className={`input${invalid ? ' input-invalid' : ''}`}
-            type="number"
-            inputMode="decimal"
-            min={0}
-            max={100}
-            step={0.1}
-            placeholder="Target %"
-            aria-invalid={invalid}
-            aria-describedby={feedbackId}
-            value={value ?? ''}
-            onChange={e => onChange(course.code, e.target.value)}
-          />
-        </label>
-      </div>
-      <div className="goal-course-foot">
-        {(invalid || value) && (
-          <TargetFeedback id={feedbackId} check={check} reach={reach} serverError={serverError} onApply={v => onChange(course.code, String(v))} />
-        )}
-        {course.target != null && ev.status && ev.status !== 'achieved' && ev.status !== 'unachievable' && ev.message && (
-          <p className="goal-required">{ev.message}</p>
-        )}
-        <CourseWhatIf course={course} token={token} onOpenFull={onOpenWhatIf} />
-      </div>
-    </li>
+    <>
+      <GoalTargetField id="goal-course-target" label="Target grade, %" value={value}
+        range={{ min: 0, max: 100, step: 0.1 }} reach={reach} serverError={serverError}
+        onChange={value => onChange(course.code, value)} feedbackId={feedbackId} />
+      {course.target != null && ev.known && ev.message && <p className="goal-required">{ev.message}</p>}
+      <CourseWhatIf key={course.code} course={course} token={token} onOpenFull={onOpenWhatIf} />
+    </>
+  )
+}
+
+function GoalTargetField({ id, label, value, range, reach, serverError, unit = '%', decimals = 1, onChange, feedbackId = `${id}-feedback` }) {
+  const check = checkTarget(value, reach, range)
+  const invalid = Boolean(serverError) || ['invalid', 'impossible'].includes(check.state)
+  return (
+    <div className="goal-field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} className={`input${invalid ? ' input-invalid' : ''}`} type="number" inputMode="decimal"
+        min={range.min} max={range.max} step={range.step} placeholder="No target"
+        value={value ?? ''} aria-invalid={invalid} aria-describedby={feedbackId}
+        onChange={e => onChange(e.target.value)} />
+      <TargetFeedback id={feedbackId} check={check} reach={reach} serverError={serverError}
+        unit={unit} decimals={decimals} onApply={value => onChange(String(value))} />
+    </div>
   )
 }
 
@@ -327,78 +308,171 @@ function GpaPlan({ plan, onApply }) {
   )
 }
 
-export function GoalsPage({ token, onOpenWhatIf }) {
+const COURSE_GOAL_PRIORITY = { unachievable: 0, behind: 1, insufficient_data: 2, on_track: 3, ahead: 4, achieved: 5 }
+
+function CourseTargets({ courses, onEdit }) {
+  const ordered = [...courses].sort((a, b) =>
+    (COURSE_GOAL_PRIORITY[a.evaluation?.status] ?? 6) - (COURSE_GOAL_PRIORITY[b.evaluation?.status] ?? 6)
+    || a.course.localeCompare(b.course))
+  const configured = courses.filter(c => c.target != null).length
+
+  return (
+    <section className="section-open">
+      <header className="section-head">
+        <h2>Course targets</h2>
+        <span className="section-head-meta">{configured} of {courses.length} set</span>
+      </header>
+      <div className="sheet">
+        {courses.length ? (
+          <>
+            <div className="academic-ledger-head goal-ledger" aria-hidden="true">
+              <span>Course</span><span>Current</span><span>Target</span><span>Remaining work</span><span>Status</span><span />
+            </div>
+            <ul className="academic-ledger-list">
+              {ordered.map(c => {
+                const ev = c.evaluation || {}
+                const work = ev.required_average != null
+                  ? `${fmtNum(ev.required_average)}% ${ev.remaining?.length === 1 ? 'needed' : 'avg. needed'}`
+                  : ev.status === 'unachievable' && ev.maximum != null ? `${fmtNum(ev.maximum)}% maximum` : '—'
+                return (
+                  <li className="goal-ledger academic-ledger-row" key={c.code}>
+                    <div className="academic-course"><b>{c.course}</b>{!/^SDU-\d+$/.test(c.code) && <small>{c.code}</small>}</div>
+                    <div><span className="academic-mobile-label">Current</span><b>{formatScore(c.score ?? ev.current_form)}</b></div>
+                    <div><span className="academic-mobile-label">Target</span><b>{c.target == null ? '—' : formatScore(c.target)}</b></div>
+                    <div className="goal-ledger-work">
+                      <span className="academic-mobile-label">Remaining work</span>
+                      <span className="muted">{work}</span>
+                    </div>
+                    <div className="goal-ledger-status">{c.target == null ? <span className="muted">No target</span>
+                      : <GoalStatus status={ev.status || 'insufficient_data'} />}</div>
+                    <button type="button" className="link-btn goal-ledger-edit" aria-label={`Edit target for ${c.course}`}
+                      onClick={() => onEdit(c.code)}>Edit <Icons.ChevronRight size={14} /></button>
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        ) : <EmptyState icon={<Icons.Award size={20} />} title="No courses this term"
+          text="Course targets appear after your courses are synced." />}
+      </div>
+    </section>
+  )
+}
+
+export function GoalsPage({ token, onOpenWhatIf, syncVersion }) {
   const [data, setData] = useState(null)
-  const [mode, setMode] = useState('track') // 'track' | 'edit'
+  const [editor, setEditor] = useState(null)
   const [form, setForm] = useState(() => goalForm(null))
   const [err, setErr] = useState('')
   const [notice, setNotice] = useState('')
   const [serverErrors, setServerErrors] = useState(() => serverFieldErrors(null))
   const [busy, setBusy] = useState(false)
   const [saved, setSaved] = useState(false)
-  const [plan, setPlan] = useState(null)
+  const [loadedPlan, setLoadedPlan] = useState(null)
+  const editorRef = useRef(null)
+  const editing = editor != null
+  const plan = loadedPlan?.target === Number(form.gpa) ? loadedPlan.data : null
 
   useEffect(() => {
+    if (editing) editorRef.current?.focus()
+  }, [editing])
+
+  useEffect(() => {
+    let active = true
     api('/api/student/goals?semester=spring-2026', token)
-      .then(d => { setData(d); setForm(goalForm(d.goal)) })
-      .catch(e => setErr(e.message))
-  }, [token])
+      .then(d => { if (active) { setData(d); setErr('') } })
+      .catch(e => { if (active) setErr(e.message) })
+    return () => { active = false }
+  }, [token, syncVersion])
 
   useEffect(() => {
     const target = Number(form.gpa)
-    if (form.gpa === '' || !Number.isFinite(target) || target < GPA_GOAL_RANGE.min || target > GPA_GOAL_RANGE.max) {
-      setPlan(null)
-      return undefined
-    }
-    let cancelled = false
+    if (editor !== 'overall' || !Number.isFinite(target) || target < GPA_GOAL_RANGE.min || target > GPA_GOAL_RANGE.max) return
+    let active = true
     const timer = setTimeout(() => {
       api(`/api/student/goals/plan?semester=spring-2026&target_gpa=${target}`, token)
-        .then(p => { if (!cancelled) setPlan(p) })
-        .catch(() => { if (!cancelled) setPlan(null) })
+        .then(p => { if (active) setLoadedPlan({ target, data: p }) })
+        .catch(() => {})
     }, 350)
-    return () => { cancelled = true; clearTimeout(timer) }
-  }, [form.gpa, token])
+    return () => { active = false; clearTimeout(timer) }
+  }, [editor, form.gpa, token])
 
-  if (err && !data) return <div className="page page-narrow"><div className="alert-box alert-danger">{err}</div></div>
-  if (!data) return <PageLoader label="Loading your goals…" />
+  if (!data) return (
+    <div className="page academic-page">
+      <AcademicPageHeader title="Goals" />
+      {err ? <div role="alert" className="alert-box alert-danger">{err}</div> : <PageLoader label="Loading your goals…" />}
+    </div>
+  )
 
   const tracking = data.tracking || {}
   const courses = tracking.courses || []
   const gpa = tracking.gpa || {}
   const attendance = tracking.attendance || {}
   const gpaReach = tracking.gpa_options?.cumulative
-  const gpaCheck = checkTarget(form.gpa, gpaReach, { min: GPA_GOAL_RANGE.min, max: GPA_GOAL_RANGE.max })
   const attReach = attendance.bound_only
     ? { known: true, bound_only: true, max_exact: attendance.max_exact, maximum: attendance.maximum }
-    : { known: attendance.known, max_exact: attendance.max_exact, maximum: attendance.maximum, missing: attendance.missing }
-  const attCheck = checkTarget(form.attendance, attReach, { min: ATTENDANCE_GOAL_RANGE.min, max: ATTENDANCE_GOAL_RANGE.max })
+    : attendance
+  const invalid = (value, reach, range) => ['invalid', 'impossible'].includes(checkTarget(value, reach, range).state)
+  const editingCourse = courses.find(c => c.code === editor)
+  const recommendations = (tracking.recommendations || []).slice(0, 2)
+  const attention = (tracking.alerts || []).find(a => a.tone === 'danger' || a.tone === 'warning')
 
-  const touched = () => { setSaved(false); setNotice('') }
+  const startEdit = (section = 'overall', suggestions = []) => {
+    const next = goalForm(data.goal)
+    for (const row of suggestions) next.courses[row.code] = String(row.min_score)
+    setForm(next)
+    setErr('')
+    setNotice(suggestions.length ? 'Suggested grades applied to the draft. Save to add them to your targets.' : '')
+    setServerErrors(serverFieldErrors(null))
+    setSaved(false)
+    setEditor(section)
+  }
+
+  const closeEdit = () => {
+    setEditor(null)
+    setErr('')
+    setNotice('')
+  }
+
   const setField = (key, value) => {
-    touched()
     setForm(prev => ({ ...prev, [key]: value }))
-    if (key === 'gpa') setServerErrors(prev => ({ ...prev, gpa: null }))
-    if (key === 'attendance') setServerErrors(prev => ({ ...prev, attendance: null }))
-  }
-  const setCourse = (code, value) => {
-    touched()
-    setForm(prev => ({ ...prev, courses: { ...prev.courses, [code]: value } }))
-    setServerErrors(prev => ({ ...prev, courses: Object.fromEntries(Object.entries(prev.courses).filter(([k]) => k !== code)) }))
+    setServerErrors(prev => ({ ...prev, [key]: null }))
   }
 
-  const tracked = courses.filter(c => c.target != null && c.evaluation?.status)
-  const onTarget = tracked.filter(c => ['achieved', 'ahead', 'on_track'].includes(c.evaluation.status)).length
-  const blocking = gpaCheck.state === 'impossible' || attCheck.state === 'impossible' || gpaCheck.state === 'invalid' || attCheck.state === 'invalid'
+  const setCourse = (code, value) => {
+    setForm(prev => ({ ...prev, courses: { ...prev.courses, [code]: value } }))
+    setServerErrors(prev => ({ ...prev, courses: { ...prev.courses, [code]: null } }))
+  }
+
+  const applyPlan = rows => {
+    if (!rows.length) return
+    if (!editor) {
+      startEdit(rows[0].code, rows)
+      return
+    }
+    for (const row of rows) setCourse(row.code, String(row.min_score))
+    setNotice('Suggested grades applied to the draft. Save to add them to your targets.')
+    setEditor(rows[0].code)
+  }
 
   const save = async e => {
     e.preventDefault()
+    if (busy) return
+    const invalidOverall = invalid(form.gpa, gpaReach, GPA_GOAL_RANGE) ||
+      invalid(form.attendance, attReach, ATTENDANCE_GOAL_RANGE)
+    const invalidCourse = courses.find(c => invalid(form.courses[c.code], c.evaluation))
+    if (invalidOverall || invalidCourse) {
+      setEditor(invalidOverall ? 'overall' : invalidCourse.code)
+      setNotice('Correct the marked target before saving.')
+      return
+    }
     setBusy(true); setErr(''); setNotice('')
     const currentCodes = new Set(courses.map(c => c.code))
     const courseTargets = Object.fromEntries(
       Object.entries(form.courses).filter(([k, v]) => v !== '' && currentCodes.has(k)).map(([k, v]) => [k, Number(v)])
     )
     try {
-      const d = await api('/api/student/goals?semester=spring-2026', token, {
+      const result = await api('/api/student/goals?semester=spring-2026', token, {
         method: 'PUT',
         body: JSON.stringify({
           target_gpa: numberOrNull(form.gpa),
@@ -407,323 +481,103 @@ export function GoalsPage({ token, onOpenWhatIf }) {
           gpa_basis: 'cumulative',
         }),
       })
-      setData(d); setForm(goalForm(d.goal)); setServerErrors(serverFieldErrors(null)); setSaved(true)
-    } catch (e2) {
-      const detail = e2.body?.detail
-      if (e2.status === 422 && detail?.errors) {
+      setData(result)
+      setSaved(true)
+      closeEdit()
+    } catch (error) {
+      const detail = error.body?.detail
+      if (error.status === 422 && detail?.errors) {
         if (detail.goals) setData(detail.goals)
-        setServerErrors(serverFieldErrors(detail))
+        const fields = serverFieldErrors(detail)
+        setServerErrors(fields)
+        setEditor(fields.gpa || fields.attendance ? 'overall' : Object.keys(fields.courses)[0] || editor)
         setNotice(detail.message)
       } else {
-        setErr(e2.message)
+        setErr(error.message)
       }
     } finally {
       setBusy(false)
     }
   }
 
-  const attSub = attendance.target != null && attendance.known
-    ? `max ${fmtNum(attendance.maximum)}%`
-    : attendance.known === false && attendance.target != null
-      ? "can't verify yet"
-      : null
-
-  const topAlerts = (tracking.alerts || []).slice(0, 3)
-  const topRecs = (tracking.recommendations || []).slice(0, 3)
-
   return (
-    <div className="page page-fade">
-      {/* 1. What are my goals & how close am I? */}
-      <KpiBand weighted compact label="Goal progress summary">
-        <GoalMetric
-          lead
-          label="Cumulative GPA goal"
-          current={gpa.current != null ? { value: gpa.current, text: Number(gpa.current).toFixed(2) } : null}
-          target={gpa.target != null ? { value: gpa.target, text: Number(gpa.target).toFixed(2) } : null}
-          status={gpa.status}
-          sub={gpa.target != null && gpa.known ? `max ${Number(gpa.maximum).toFixed(2)}` : gpa.current == null ? 'No transcript yet' : null}
-          onQuickEdit={mode === 'track' ? () => setMode('edit') : null}
-        />
-        <GoalMetric
-          label="Attendance goal"
-          current={
-            attendance.current != null
-              ? { value: attendance.current, text: `${fmtNum(attendance.current)}%` }
-              : attendance.official != null
-                ? { value: attendance.official, text: `${fmtNum(attendance.official)}%` }
-                : null
-          }
-          target={attendance.target != null ? { value: attendance.target, text: `${fmtNum(attendance.target)}%` } : null}
-          status={attendance.status}
-          sub={attSub}
-          onQuickEdit={mode === 'track' ? () => setMode('edit') : null}
-        />
-        <KpiCell
-          label="Courses on target"
-          value={tracked.length ? onTarget : '—'}
-          unit={tracked.length ? `/ ${tracked.length}` : undefined}
-          foot={
-            <span className="muted">
-              {tracked.length
-                ? `${courses.length - tracked.length} without targets`
-                : courses.length
-                  ? `${courses.length} courses available to target`
-                  : 'No courses this term yet'}
-            </span>
-          }
-        />
-      </KpiBand>
+    <div className="page academic-page page-fade">
+      <AcademicPageHeader title="Goals" subtitle={editor ? 'Update your GPA, attendance, or course targets' : 'Track your progress toward the targets you set'}>
+        {editor ? <button type="button" className="btn-ghost btn-sm" onClick={closeEdit} disabled={busy}>
+          Overview
+        </button> : <button type="button" className="btn-primary btn-sm" onClick={() => startEdit()}>
+          <Icons.Target size={16} /> Edit targets
+        </button>}
+      </AcademicPageHeader>
 
-      {/* 2. Clean Separation: Overview vs Editing */}
-      <div className="tabs-row">
-        <Tabs
-          label="Goals mode"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { id: 'track', label: 'Overview' },
-            { id: 'edit', label: 'Edit targets' },
-          ]}
-        />
-        <div className="toolbar-end">
-          <button type="button" className="btn-ghost btn-sm" onClick={() => onOpenWhatIf(null)}>
-            <Icons.Sliders size={14} /> What-if Planner
-          </button>
-        </div>
-      </div>
-
-      {mode === 'track' ? (
-        <div className="page" style={{ gap: 22 }} role="tabpanel">
-          {/* What should I do next? (Concise guidance only when present) */}
-          {(topAlerts.length > 0 || topRecs.length > 0) && (
-            <section className="section-open">
-              <header className="section-head">
-                <h2>Next steps & pace</h2>
-              </header>
-              <div className="goals-guidance-grid">
-                {topAlerts.map(a => (
-                  <div key={a.key} className={`alert-box alert-${a.tone === 'success' ? 'success' : a.tone === 'danger' ? 'danger' : 'warning'}`} style={{ alignItems: 'flex-start' }}>
-                    {a.tone === 'success' ? <Icons.CheckCircle size={16} /> : <Icons.AlertTriangle size={16} />}
-                    <span><b>{a.title}.</b> {a.detail}</span>
-                  </div>
-                ))}
-              </div>
-              {topRecs.length > 0 && (
-                <ul className="goal-recs">
-                  {topRecs.map(r => <li key={r}>{r}</li>)}
-                </ul>
-              )}
-            </section>
-          )}
-
-          {/* Course Targets Ledger */}
-          <section className="section-open">
-            <header className="section-head">
-              <h2>Course targets this term</h2>
-              <span className="section-head-meta">{tracked.length} of {courses.length} configured</span>
-            </header>
-
-            <div className="sheet">
-              {courses.length ? (
-                <div className="table-wrap">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Course</th>
-                        <th className="col-num">Current</th>
-                        <th className="col-num">Target</th>
-                        <th>Status</th>
-                        <th className="col-num">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {courses.map(c => {
-                        const ev = c.evaluation || {}
-                        return (
-                          <tr key={c.code}>
-                            <td>
-                              <div className="course-main">
-                                <b>{c.course}</b>
-                                {ev.message && c.target != null && <span>{ev.message}</span>}
-                              </div>
-                            </td>
-                            <td className="col-num">
-                              {c.score != null ? <b>{formatScore(c.score)}</b> : <span className="muted">{ev.known ? `${ev.completion}% graded` : '—'}</span>}
-                            </td>
-                            <td className="col-num">
-                              {c.target != null ? <b>{fmtNum(c.target)}%</b> : <span className="muted">Not set</span>}
-                            </td>
-                            <td>
-                              {c.target != null && ev.status ? (
-                                <GoalStatus status={ev.status} />
-                              ) : (
-                                <span className="muted">—</span>
-                              )}
-                            </td>
-                            <td className="col-num">
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 14 }}>
-                                {c.target == null && (
-                                  <button type="button" className="link-btn" onClick={() => setMode('edit')}>Set target</button>
-                                )}
-                                <button
-                                  type="button"
-                                  className="link-btn"
-                                  onClick={() => onOpenWhatIf({ code: c.code, course: c.course, score: c.score, target: c.target })}
-                                >
-                                  Simulate <Icons.ArrowRight size={13} />
-                                </button>
-                              </span>
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
+      {editor ? (
+        <form className="sheet academic-goal-editor" onSubmit={save} noValidate>
+          <fieldset disabled={busy}>
+            <label className="goal-field">
+              <span>Target to edit</span>
+              <select ref={editorRef} className="select" value={editor} onChange={e => setEditor(e.target.value)}>
+                <option value="overall">GPA &amp; attendance</option>
+                {courses.map(c => <option key={c.code} value={c.code}>{c.course}</option>)}
+              </select>
+            </label>
+            {editingCourse ? (
+              <CourseTargetField course={editingCourse} value={form.courses[editingCourse.code]}
+                serverError={serverErrors.courses[editingCourse.code]} onChange={setCourse}
+                token={token} onOpenWhatIf={onOpenWhatIf} />
+            ) : (
+              <>
+                <div className="goal-fields">
+                  <GoalTargetField id="goal-gpa" label="Target cumulative GPA" value={form.gpa} range={GPA_GOAL_RANGE}
+                    reach={gpaReach} serverError={serverErrors.gpa} unit="" decimals={2} onChange={v => setField('gpa', v)} />
+                  <GoalTargetField id="goal-attendance" label="Target attendance, %" value={form.attendance} range={ATTENDANCE_GOAL_RANGE}
+                    reach={attReach} serverError={serverErrors.attendance} onChange={v => setField('attendance', v)} />
                 </div>
-              ) : (
-                <EmptyState
-                  icon={<Icons.Award size={20} />}
-                  title="No courses this term yet"
-                  text="Course targets appear once your courses are synced."
-                />
-              )}
-            </div>
-          </section>
-
-          {/* Progressive Disclosure for Advanced Attendance Recovery */}
-          <AttendanceRecovery attendance={attendance} />
-        </div>
-      ) : (
-        <form className="goals-edit-section" onSubmit={save} noValidate role="tabpanel">
-          {/* Step 1: Overall Targets */}
-          <article className="card">
-            <header className="card-head">
-              <div>
-                <h2>Overall academic targets</h2>
-                <p className="muted" style={{ fontSize: 12.5, marginTop: 2 }}>Set your cumulative GPA and term attendance targets</p>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                {saved && <Status tone="success">Saved</Status>}
-                <button type="submit" className="btn-primary btn-sm" disabled={busy}>
-                  {busy ? 'Saving…' : 'Save goals'}
-                </button>
-              </div>
-            </header>
-
-            <div className="goal-fields">
-              <div className="goal-field">
-                <label htmlFor="goal-gpa">Target cumulative GPA</label>
-                <input
-                  id="goal-gpa"
-                  className={`input${serverErrors.gpa || gpaCheck.state === 'impossible' || gpaCheck.state === 'invalid' ? ' input-invalid' : ''}`}
-                  type="number"
-                  inputMode="decimal"
-                  placeholder="e.g. 3.50"
-                  value={form.gpa}
-                  min={GPA_GOAL_RANGE.min}
-                  max={GPA_GOAL_RANGE.max}
-                  step={GPA_GOAL_RANGE.step}
-                  aria-invalid={Boolean(serverErrors.gpa) || gpaCheck.state === 'impossible'}
-                  aria-describedby="goal-gpa-feedback"
-                  onChange={e => setField('gpa', e.target.value)}
-                />
-                <TargetFeedback
-                  id="goal-gpa-feedback"
-                  check={gpaCheck}
-                  reach={gpaReach}
-                  serverError={serverErrors.gpa}
-                  unit=""
-                  decimals={2}
-                  onApply={v => setField('gpa', Number(v).toFixed(2))}
-                />
-                <div className="goals-helper-row">
-                  <GpaPlan
-                    plan={plan}
-                    onApply={rows => {
-                      touched()
-                      setForm(prev => ({
-                        ...prev,
-                        courses: { ...prev.courses, ...Object.fromEntries(rows.map(r => [r.code, String(r.min_score)])) },
-                      }))
-                      setServerErrors(prev => ({ ...prev, courses: {} }))
-                    }}
-                  />
-                  {gpa.pace && <p className="muted goal-hint">{gpa.pace}</p>}
-                </div>
-              </div>
-
-              <div className="goal-field">
-                <label htmlFor="goal-attendance">Target attendance, %</label>
-                <input
-                  id="goal-attendance"
-                  className={`input${serverErrors.attendance || attCheck.state === 'impossible' || attCheck.state === 'invalid' ? ' input-invalid' : ''}`}
-                  type="number"
-                  inputMode="decimal"
-                  placeholder="e.g. 90"
-                  value={form.attendance}
-                  min={ATTENDANCE_GOAL_RANGE.min}
-                  max={ATTENDANCE_GOAL_RANGE.max}
-                  step={ATTENDANCE_GOAL_RANGE.step}
-                  aria-invalid={Boolean(serverErrors.attendance) || attCheck.state === 'impossible'}
-                  aria-describedby="goal-attendance-feedback"
-                  onChange={e => setField('attendance', e.target.value)}
-                />
-                <TargetFeedback
-                  id="goal-attendance-feedback"
-                  check={attCheck}
-                  reach={attReach}
-                  serverError={serverErrors.attendance}
-                  onApply={v => setField('attendance', String(v))}
-                />
-                {attendance.target != null && attendance.status && attendance.status !== 'unachievable' && attendance.message && attendance.known && (
-                  <p className="goal-required">{attendance.message}</p>
-                )}
-                {attendance.bound_only && (
-                  <p className="muted goal-hint">
-                    SDU sent only absence percentages without class hours, so lower targets are saved without hour-level verification.
-                  </p>
-                )}
-              </div>
-            </div>
-          </article>
-
-          {/* Step 2: Course-Specific Targets */}
-          <section className="section-open">
-            <header className="section-head">
-              <h2>Course-specific targets</h2>
-              <span className="section-head-meta">Optional percentage target per course</span>
-            </header>
-
-            <div className="sheet">
-              {courses.length ? (
-                <ul className="course-list">
-                  {courses.map(c => (
-                    <GoalCourseRow
-                      key={c.code}
-                      course={c}
-                      value={form.courses[c.code]}
-                      onChange={setCourse}
-                      serverError={serverErrors.courses[c.code]}
-                      token={token}
-                      onOpenWhatIf={onOpenWhatIf}
-                    />
-                  ))}
-                </ul>
-              ) : (
-                <EmptyState icon={<Icons.Book size={20} />} title="No courses this term yet" text="Course targets appear once your courses are synced." />
-              )}
-            </div>
-          </section>
-
-          {notice && <div className="alert-box alert-warning"><Icons.AlertTriangle size={16} /><span>{notice}</span></div>}
-          {err && <div className="alert-box alert-danger">{err}</div>}
-
-          <div className="goal-actions" style={{ marginTop: 4 }}>
-            {blocking && <span className="muted" style={{ fontSize: 12.5 }}>Fix the marked target before saving.</span>}
-            <button type="button" className="btn-ghost" onClick={() => setMode('track')}>Cancel</button>
+                <GpaPlan plan={plan} onApply={applyPlan} />
+              </>
+            )}
+          </fieldset>
+          {notice && <p className="academic-notice tone-warning" role="status">{notice}</p>}
+          {err && <p className="academic-notice tone-danger" role="alert">{err}</p>}
+          <div className="goal-actions">
+            <button type="button" className="btn-ghost" onClick={closeEdit} disabled={busy}>Cancel</button>
             <button type="submit" className="btn-primary" disabled={busy}>{busy ? 'Saving…' : 'Save goals'}</button>
           </div>
         </form>
+      ) : (
+        <>
+          {saved && <p role="status" className="academic-notice tone-success"><Icons.CheckCircle size={17} /> Goals saved</p>}
+          {err && <p role="alert" className="academic-notice tone-danger">{err}</p>}
+          <KpiBand compact columns={2} label="Semester targets">
+            <GoalMetric lead label="Cumulative GPA" current={gpa.current} target={gpa.target}
+              status={gpa.status} maximum={4} decimals={2} />
+            <GoalMetric label="Attendance" current={attendance.current ?? attendance.official} target={attendance.target}
+              status={attendance.status} maximum={100} unit="%" decimals={1} />
+          </KpiBand>
+
+          <CourseTargets courses={courses} onEdit={startEdit} />
+
+          {(attention || recommendations.length > 0) && (
+            <section className="section-open">
+              <header className="section-head"><h2>Next steps</h2></header>
+              {attention && <p className={`academic-notice tone-${attention.tone}`}>
+                <Icons.AlertTriangle size={17} /><span><b>{attention.title}</b> · {attention.detail}</span>
+              </p>}
+              {recommendations.length > 0 && <ul className="goal-next-steps">{recommendations.map(r => <li key={r}>{r}</li>)}</ul>}
+            </section>
+          )}
+
+          <details className="sheet academic-disclosure goal-tools">
+            <summary><span>Planning tools</span><Icons.ChevronDown size={15} className="academic-chevron" /></summary>
+            <div className="goal-tools-body">
+              {gpa.pace && <p className="muted">{gpa.pace}</p>}
+              <GpaPlan plan={tracking.gpa_plan} onApply={applyPlan} />
+              <AttendanceRecovery attendance={attendance} />
+              <button type="button" className="link-btn" onClick={() => onOpenWhatIf(null)}>
+                <Icons.Sliders size={15} /> Open What-if Planner <Icons.ArrowRight size={14} />
+              </button>
+            </div>
+          </details>
+        </>
       )}
     </div>
   )

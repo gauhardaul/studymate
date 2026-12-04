@@ -32,6 +32,18 @@ export function Pill({ tone = 'neutral', children }) {
   return <span className={`pill pill-${tone}`}>{children}</span>
 }
 
+export function AcademicPageHeader({ title, subtitle, children }) {
+  return (
+    <header className="page-header academic-header">
+      <div className="page-header-copy">
+        <h1>{title}</h1>
+        {subtitle && <p>{subtitle}</p>}
+      </div>
+      {children && <div className="academic-actions no-print">{children}</div>}
+    </header>
+  )
+}
+
 export function KpiBand({ children, weighted = false, compact = false, columns = 3, label }) {
   const cls = [
     'kpi-band',

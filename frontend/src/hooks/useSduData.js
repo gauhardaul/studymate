@@ -47,12 +47,15 @@ export function useSduWorkspace(token, onUnreadChange) {
   const [sduCheckError, setSduCheckError] = useState('')
   const [sduLoading, setSduLoading] = useState(false)
   const [syncVersion, setSyncVersion] = useState(0)
+  const [syncError, setSyncError] = useState('')
   const [sduData, setSduData] = useState({
     profile: null,
     schedule: null,
     scheduleIssue: null,
     transcript: null,
     attendance: null,
+    attendanceIssue: null,
+    attendanceFetchedAt: null,
     lastFetched: null,
     error: null,
   })
@@ -103,6 +106,11 @@ export function useSduWorkspace(token, onUnreadChange) {
       const att = attRes.status === 'fulfilled'
         ? (Array.isArray(attRes.value) ? attRes.value : (attRes.value?.attendance || attRes.value?.items || attRes.value?.data || []))
         : []
+      const attendanceIssue = attRes.status === 'rejected'
+        ? { message: attRes.reason?.message || 'SDU attendance did not respond.' }
+        : attRes.value?.stale
+          ? { message: attRes.value.reason || 'SDU is showing saved attendance records.', since: attRes.value.fetched_at }
+          : null
       const lastF = prof?.fetched_at || schedRes.value?.fetched_at || transRes.value?.fetched_at || new Date().toISOString()
 
       const anyErr = [profRes, schedRes, transRes, attRes].find(r => r.status === 'rejected')
@@ -119,6 +127,10 @@ export function useSduWorkspace(token, onUnreadChange) {
         scheduleIssue,
         transcript: trans.length ? trans : prev.transcript,
         attendance: attRes.status === 'fulfilled' ? att : prev.attendance,
+        attendanceIssue,
+        attendanceFetchedAt: attRes.status === 'fulfilled'
+          ? attRes.value?.fetched_at || (Array.isArray(att) ? att.find(row => row?.updated_at)?.updated_at : null) || null
+          : prev.attendanceFetchedAt,
         lastFetched: lastF,
         error: anyErr?.reason?.message || null,
       }))
@@ -143,13 +155,17 @@ export function useSduWorkspace(token, onUnreadChange) {
         if (!cancelled && res?.synced) setSyncVersion(v => v + 1)
         if (!cancelled && res?.new_notifications) refreshUnread()
       } catch (e) {
-        if (!cancelled && /reconnect|expired/i.test(e.message || '')) setSduStatus({ connected: false })
+        if (!cancelled) {
+          setSyncError(e.message || 'Could not sync with SDU.')
+          if (/reconnect|expired/i.test(e.message || '')) setSduStatus({ connected: false })
+        }
       }
     })()
     return () => { cancelled = true }
   }, [checkSduStatus, loadSduLiveData, refreshUnread, token])
 
   const syncSdu = useCallback(async () => {
+    setSyncError('')
     setSduLoading(true)
     try {
       const res = await api('/api/sdu/sync', token, { method: 'POST' })
@@ -164,6 +180,7 @@ export function useSduWorkspace(token, onUnreadChange) {
       refreshUnread()
       return res
     } catch (e) {
+      setSyncError(e.message || 'Could not sync with SDU.')
       if (e.message && (e.message.includes('reconnect') || e.message.includes('expired'))) {
         setSduStatus({ connected: false })
       }
@@ -176,12 +193,15 @@ export function useSduWorkspace(token, onUnreadChange) {
   const disconnectSdu = useCallback(async () => {
     await api('/api/sdu/disconnect', token, { method: 'POST' })
     setSduStatus({ connected: false, demo_mode: false })
+    setSyncError('')
     setSduData({
       profile: null,
       schedule: null,
       scheduleIssue: null,
       transcript: null,
       attendance: null,
+      attendanceIssue: null,
+      attendanceFetchedAt: null,
       lastFetched: null,
       error: null,
     })
@@ -196,6 +216,7 @@ export function useSduWorkspace(token, onUnreadChange) {
     sduLoading,
     sduData,
     syncVersion,
+    syncError,
     checkSduStatus,
     loadSduLiveData,
     syncSdu,
