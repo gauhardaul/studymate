@@ -1,0 +1,154 @@
+/* ============================================================
+   StudyMate Design System V2 — SDU Architectural Tokens
+   Derived from frontend/public/sdu-campus.jpg:
+   Sunlit limestone canvas, SDU University cobalt, warm bronze
+   crest highlights, and restrained semantic academic statuses.
+   ============================================================ */
+
+:root {
+  /* Campus Visual Identity */
+  --sdu-campus-photo: url('/sdu-campus.jpg');
+  --sdu-navy:         #132B52;
+  --sdu-navy-deep:    #0C1C38;
+  --sdu-gold:         #C9923E;
+  --sdu-gold-soft:    rgba(201, 146, 62, 0.14);
+
+  /* Architectural Limestone & Paper Surfaces */
+  --bg:               #F6F7F5;
+  --surface:          #FFFFFF;
+  --surface-panel:    #F9FAF8;
+  --surface-2:        #EEF0EE;
+  --surface-3:        #E2E6E2;
+  --sidebar-bg:       #FCFDFC;
+  --border:           #E2E5E2;
+  --border-strong:    #C5CCD5;
+
+  /* Ink Typography (WCAG AA+ on --bg and --surface) */
+  --text-primary:     #121B2B;
+  --text-secondary:   #404E64;
+  --text-muted:       #5F6E85;
+
+  /* SDU University Cobalt Accent */
+  --accent:           #1B4D8E;
+  --accent-hover:     #143C72;
+  --accent-text:      #17437D;
+  --accent-soft:      rgba(27, 77, 142, 0.085);
+  --accent-ring:      rgba(27, 77, 142, 0.24);
+  --accent-fg:        #FFFFFF;
+
+  /* Semantic Status (color = academic meaning only) */
+  --success:          #16794B;
+  --success-soft:     rgba(22, 121, 75, 0.10);
+  --warning:          #B35C0A;
+  --warning-soft:     rgba(179, 92, 10, 0.10);
+  --danger:           #C5283D;
+  --danger-soft:      rgba(197, 40, 61, 0.09);
+  --danger-border:    rgba(197, 40, 61, 0.24);
+  --neutral:          #66748A;
+  --neutral-soft:     rgba(102, 116, 138, 0.12);
+
+  /* Typography */
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font:         'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mono:         ui-monospace, 'SF Mono', 'Cascadia Code', Consolas, monospace;
+
+  /* Spacing (4pt grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Architectural Radii (crisp, concentric, never bubbly) */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius:    8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* Elevation (hairlines lead; shadows whisper) */
+  --shadow-xs: 0 1px 2px rgba(18, 27, 43, 0.035);
+  --shadow-sm: 0 2px 6px rgba(18, 27, 43, 0.05);
+  --shadow-md: 0 8px 24px -6px rgba(18, 27, 43, 0.10), 0 2px 6px -2px rgba(18, 27, 43, 0.04);
+  --shadow-lg: 0 22px 48px -12px rgba(12, 24, 46, 0.22), 0 4px 12px -4px rgba(12, 24, 46, 0.06);
+
+  /* Auth Glass Surface */
+  --auth-glass-bg:   rgba(255, 255, 255, 0.86);
+  --auth-glass-edge: rgba(255, 255, 255, 0.92);
+
+  /* Layout */
+  --sidebar-w:           244px;
+  --sidebar-collapsed-w: 68px;
+  --topbar-h:            54px;
+  --workspace-gutter:   clamp(20px, 2vw, 32px);
+
+  /* Motion */
+  --ease:     cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 140ms;
+  --dur-base: 180ms;
+
+  /* Data Viz Categorical Slots */
+  --series-1: #1B4D8E;
+  --series-2: #0F766E;
+  --series-3: #C9923E;
+  --series-4: #3B82F6;
+  --series-5: #BE185D;
+  --series-6: #16794B;
+
+  /* Legacy alias */
+  --primary: var(--accent);
+}
+
+[data-theme="dark"] {
+  --sdu-navy:         #0B1A33;
+  --sdu-navy-deep:    #071021;
+  --sdu-gold:         #E0AB54;
+  --sdu-gold-soft:    rgba(224, 171, 84, 0.16);
+
+  --bg:               #0C111A;
+  --surface:          #121925;
+  --surface-panel:    #0F1621;
+  --surface-2:        #192232;
+  --surface-3:        #222D41;
+  --sidebar-bg:       #0E141E;
+  --border:           #202B3D;
+  --border-strong:    #30405A;
+
+  --text-primary:     #F1F5F9;
+  --text-secondary:   #B0BDD0;
+  --text-muted:       #8090A8;
+
+  --accent:           #4E8DF5;
+  --accent-hover:     #6AA0FA;
+  --accent-text:      #8AB6FF;
+  --accent-soft:      rgba(78, 141, 245, 0.14);
+  --accent-ring:      rgba(78, 141, 245, 0.34);
+  --accent-fg:        #FFFFFF;
+
+  --success:          #42D392;
+  --success-soft:     rgba(66, 211, 146, 0.13);
+  --warning:          #FBBF24;
+  --warning-soft:     rgba(251, 191, 36, 0.13);
+  --danger:           #F87171;
+  --danger-soft:      rgba(248, 113, 113, 0.13);
+  --danger-border:    rgba(248, 113, 113, 0.30);
+  --neutral:          #8090A8;
+  --neutral-soft:     rgba(128, 144, 168, 0.18);
+
+  --auth-glass-bg:    rgba(14, 21, 34, 0.82);
+  --auth-glass-edge:  rgba(138, 182, 255, 0.22);
+
+  --shadow-xs: none;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.44);
+  --shadow-lg: 0 24px 52px rgba(0, 0, 0, 0.62);
+
+  --series-1: #5B9BFF;
+  --series-2: #2DD4BF;
+  --series-3: #E0AB54;
+  --series-4: #818CF8;
+  --series-5: #F472B6;
+  --series-6: #42D392;
+}
